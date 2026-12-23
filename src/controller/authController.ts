@@ -51,7 +51,7 @@ export const login: RequestHandler = async (req, res) => {
 };
 
 export const insertNewUser: RequestHandler = async (req, res) => {
-	const { name, phone_number, email, password } = parse(schemas.registration, req.body);
+	const { name, phone_number, email, password, redirect_to } = parse(schemas.registration, req.body);
 	const email_token = crypto.randomBytes(65).toString("hex");
 	const hash = await bcrypt.hash(password, BCRYPT_COST);
 
@@ -66,7 +66,7 @@ export const insertNewUser: RequestHandler = async (req, res) => {
 	}
 
 	// Not awaited: a slow mail server should not delay the response.
-	sendMail({ name, email, email_token }).catch((error: unknown) => logger.error({ err: error, user_id: user.user_id }, "Verification email failed"));
+	sendMail({ name, email, email_token, redirect_to }).catch((error: unknown) => logger.error({ err: error, user_id: user.user_id }, "Verification email failed"));
 
 	res.json({
 		message: "Account created. Please check your email to verify it",
@@ -75,7 +75,12 @@ export const insertNewUser: RequestHandler = async (req, res) => {
 };
 
 export const verifiedEmail: RequestHandler = async (req, res) => {
-	const user = await userModel.verifyEmail(parse(schemas.verifyEmail, req.query).token);
+	const { token, redirect_to } = parse(schemas.verifyEmail, req.query);
+	const user = await userModel.verifyEmail(token);
+	if (redirect_to) {
+		res.redirect(303, `${redirect_to}/login?verified=${Boolean(user)}`);
+		return;
+	}
 	if (!user) {
 		throw new HttpError(400, "Token is invalid");
 	}

@@ -14,6 +14,12 @@ export const keepIfBlank = <T extends z.ZodType>(schema: T) => z.preprocess((val
 
 export const idParam = (name: string) => z.object({ id: id(name) });
 
+/** For lists that are complete unless a limit is given. */
+export const optionalPagination = z.object({
+	page: z.coerce.number("Page must be a number").int().min(1).max(1000000).default(1),
+	limit: z.coerce.number("Limit must be a number").int().min(1).max(100).optional(),
+});
+
 export const pagination = z.object({
 	page: z.coerce.number("Page must be a number").int().min(1).max(1000000).default(1),
 	limit: z.coerce.number("Limit must be a number").int().min(1).max(100).default(5),

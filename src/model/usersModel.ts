@@ -22,6 +22,11 @@ export const getPublicById = async (user_id: number) => {
 	return rows[0];
 };
 
+export const getOwnById = async (user_id: number) => {
+	const { rows } = await db.query<OwnUser>(`SELECT ${OWN_COLUMNS} FROM users WHERE user_id = $1`, [user_id]);
+	return rows[0];
+};
+
 // Full rows, for internal use only.
 export const getById = async (user_id: number) => {
 	const { rows } = await db.query<UserRow>("SELECT * FROM users WHERE user_id = $1", [user_id]);

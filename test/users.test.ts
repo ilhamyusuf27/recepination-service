@@ -30,6 +30,16 @@ describe("public profiles", () => {
 	});
 });
 
+describe("your own profile", () => {
+	it("includes contact details but no secrets", async () => {
+		const res = await t.api("get", "/users/me", ann);
+		expect(res.body.result).toEqual([{ user_id: ann.user_id, name: "ann", phone_number: "0812", email: ann.email, photo_profil: null, isverified: true, role: "user" }]);
+	});
+	it("requires a login", async () => {
+		expect((await t.api("get", "/users/me")).status).toBe(401);
+	});
+});
+
 describe("profile updates", () => {
 	it("only change the caller, whatever user_id is sent", async () => {
 		const res = await t.api("patch", "/users/update", bob).field("user_id", ann.user_id).field("name", "bobby");

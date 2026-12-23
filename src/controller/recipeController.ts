@@ -3,7 +3,7 @@ import { assertCanModify, getUser } from "../middleware/authenticate.ts";
 import * as model from "../model/recipeModel.ts";
 import HttpError from "../utils/HttpError.ts";
 import uploadImage from "../utils/uploadImage.ts";
-import { idParam, pagination, parse } from "../validators/common.ts";
+import { idParam, optionalPagination, pagination, parse } from "../validators/common.ts";
 import * as schemas from "../validators/recipes.ts";
 
 /** The API answers 404 when a list is empty. */
@@ -35,16 +35,16 @@ export const getAllDataWithoutPagination: RequestHandler = async (req, res) => {
 };
 
 export const getDataPopular: RequestHandler = async (req, res) => {
-	const result = await model.getPopular();
+	const [total_data, result] = await Promise.all([model.countAll(), model.getPopular(parse(optionalPagination, req.query))]);
 	assertNotEmpty(result, "No recipes found");
-	res.json({ total_data: result.length, result });
+	res.json({ total_data, result });
 };
 
 export const recipeTrending: RequestHandler = async (req, res) => {
-	const result = await model.getTrending();
+	const [total_data, result] = await Promise.all([model.countAll(), model.getTrending(parse(optionalPagination, req.query))]);
 	assertNotEmpty(result, "No recipes found");
 	// "totel_data" is a typo, kept because clients may rely on it.
-	res.json({ totel_data: result.length, result });
+	res.json({ totel_data: total_data, result });
 };
 
 export const getDataWithComment: RequestHandler = async (req, res) => {
@@ -76,14 +76,14 @@ export const getDataByTitle: RequestHandler = async (req, res) => {
 };
 
 export const insertNewRecipe: RequestHandler = async (req, res) => {
-	const { title, ingredients, video_link } = parse(schemas.create, req.body);
+	const { title, ingredients, steps, video_link } = parse(schemas.create, req.body);
 	const recipe_images = req.file ? await uploadImage(req.file) : null;
-	const result = await model.insert({ user_id: getUser(req).user_id, title, ingredients, recipe_images, video_link: video_link ?? null });
+	const result = await model.insert({ user_id: getUser(req).user_id, title, ingredients, steps: steps ?? null, recipe_images, video_link: video_link ?? null });
 	res.json({ message: "Recipe added successfully", result });
 };
 
 export const updateRecipe: RequestHandler = async (req, res) => {
-	const { recipe_id, title, ingredients, video_link } = parse(schemas.update, req.body);
+	const { recipe_id, title, ingredients, steps, video_link } = parse(schemas.update, req.body);
 	const current = await findRecipe(recipe_id);
 	await assertCanModify(getUser(req), current, "You are not allowed to edit this recipe");
 
@@ -91,6 +91,7 @@ export const updateRecipe: RequestHandler = async (req, res) => {
 		recipe_id,
 		title: title ?? current.title,
 		ingredients: ingredients ?? current.ingredients,
+		steps: steps === undefined ? current.steps : steps,
 		recipe_images: req.file ? await uploadImage(req.file) : current.recipe_images,
 		video_link: video_link ?? current.video_link,
 	});

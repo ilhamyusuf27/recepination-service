@@ -127,3 +127,22 @@ describe("registration", () => {
 		expect((await t.api("get", "/user/verify-email")).status).toBe(400);
 	});
 });
+
+describe("returning to the frontend after verification", () => {
+	const FRONTEND = "http://localhost:3000";
+	const register = (email: string, redirect_to: string) => t.api("post", "/registration").send({ name: "dee", phone_number: "1", email, password: PASSWORD, rePassword: PASSWORD, redirect_to });
+
+	it("redirects with the result, also when the link is used twice", async () => {
+		expect((await register("dee@mail.test", FRONTEND)).status).toBe(200);
+		const html = t.mails.at(-1)?.mail.html ?? "";
+		const link = new URL((/href='([^']+)'/.exec(html)?.[1] ?? "").replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code))));
+		const open = () => t.api("get", link.pathname + link.search);
+		expect((await open()).headers.location).toBe(`${FRONTEND}/login?verified=true`);
+		expect((await open()).headers.location).toBe(`${FRONTEND}/login?verified=false`);
+		expect((await login("dee@mail.test")).status).toBe(200);
+	});
+	it("only accepts our own frontends", async () => {
+		expect((await register("eve@mail.test", "https://evil.example")).status).toBe(400);
+		expect((await t.api("get", "/user/verify-email?token=x&redirect_to=https://evil.example")).status).toBe(400);
+	});
+});

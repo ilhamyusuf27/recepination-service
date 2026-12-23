@@ -25,6 +25,14 @@ export const getDataById: RequestHandler = async (req, res) => {
 	res.json({ result: [user] });
 };
 
+export const getOwnData: RequestHandler = async (req, res) => {
+	const user = await model.getOwnById(getUser(req).user_id);
+	if (!user) {
+		throw new HttpError(404, "User not found");
+	}
+	res.json({ result: [user] });
+};
+
 export const updateUser: RequestHandler = async (req, res) => {
 	const { user_id } = getUser(req);
 	const { name, phone_number, email } = parse(schemas.update, req.body);
