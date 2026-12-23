@@ -33,6 +33,8 @@ export interface Recipe {
 	ingredients: string;
 	/** How to cook it. Null for recipes that never got any. */
 	steps: string | null;
+	/** One of CATEGORIES. */
+	category: string | null;
 	recipe_images: string | null;
 	video_link: string[] | null;
 	/** Ids of the users who saved or liked the recipe. */

@@ -8,7 +8,7 @@ const userIds = (table: ReactionTable) => `ARRAY(SELECT user_id::varchar FROM ${
 const RECIPE_COLUMNS = `recipe.*, ${userIds("recipe_saves")} AS save, ${userIds("recipe_likes")} AS likes`;
 const SELECT_WITH_AUTHOR = `SELECT ${RECIPE_COLUMNS}, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id`;
 
-type RecipeFields = Pick<Recipe, "title" | "ingredients" | "steps" | "recipe_images" | "video_link">;
+type RecipeFields = Pick<Recipe, "title" | "ingredients" | "steps" | "category" | "recipe_images" | "video_link">;
 /** Without a limit, the whole list is returned. */
 type OptionalPage = { page: number; limit?: number | undefined };
 type NewRecipe = RecipeFields & { user_id: number };
@@ -48,25 +48,41 @@ export const getById = async (recipe_id: number) => {
 	return rows[0];
 };
 
-export const getByUserId = async (user_id: number) => {
-	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe.user_id = $1 ORDER BY recipe_id DESC`, [user_id]);
-	return rows;
+/** Newest first, with the number of matches on all pages. The condition must only use columns of recipe. */
+const getMatching = async (condition: string, values: unknown[], page: OptionalPage) => {
+	const [count, { rows }] = await Promise.all([
+		db.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM recipe WHERE ${condition}`, values),
+		db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE ${condition} ORDER BY recipe_id DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, ...pageValues(page)]),
+	]);
+	return { total_data: count.rows[0]?.total ?? 0, result: rows };
 };
 
-export const getLikedBy = async (user_id: number) => {
-	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe_id IN (SELECT recipe_id FROM recipe_likes WHERE user_id = $1) ORDER BY recipe_id DESC`, [user_id]);
-	return rows;
-};
+export const getByUserId = (user_id: number, page: OptionalPage) => getMatching("recipe.user_id = $1", [user_id], page);
+export const getLikedBy = (user_id: number, page: OptionalPage) => getMatching("recipe.recipe_id IN (SELECT recipe_id FROM recipe_likes WHERE user_id = $1)", [user_id], page);
+export const getSavedBy = (user_id: number, page: OptionalPage) => getMatching("recipe.recipe_id IN (SELECT recipe_id FROM recipe_saves WHERE user_id = $1)", [user_id], page);
 
-export const getSavedBy = async (user_id: number) => {
-	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe_id IN (SELECT recipe_id FROM recipe_saves WHERE user_id = $1) ORDER BY recipe_id DESC`, [user_id]);
-	return rows;
+// Escaped so that % and _ are searched for literally.
+const containing = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+
+interface Filters {
+	q?: string | undefined;
+	ingredients?: string[] | undefined;
+	category?: string | undefined;
+}
+
+export const search = ({ q, ingredients = [], category }: Filters, page: OptionalPage) => {
+	const conditions = ["true"];
+	const values: unknown[] = [];
+	const add = (value: string, condition: (parameter: string) => string) => conditions.push(condition(`$${values.push(value)}`));
+
+	if (q) add(containing(q), (text) => `(recipe.title ILIKE ${text} OR recipe.ingredients ILIKE ${text})`);
+	for (const ingredient of ingredients) add(containing(ingredient), (text) => `recipe.ingredients ILIKE ${text}`);
+	if (category) add(category, (name) => `recipe.category = ${name}`);
+	return getMatching(conditions.join(" AND "), values, page);
 };
 
 export const searchByTitle = async (title: string) => {
-	// Escaped so that % and _ are searched for literally.
-	const pattern = `%${title.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
-	const { rows } = await db.query<Recipe>(`SELECT ${RECIPE_COLUMNS} FROM recipe WHERE LOWER(title) LIKE $1`, [pattern]);
+	const { rows } = await db.query<Recipe>(`SELECT ${RECIPE_COLUMNS} FROM recipe WHERE title ILIKE $1`, [containing(title)]);
 	return rows;
 };
 
@@ -79,20 +95,21 @@ export const getWithComments = async () => {
 	return rows;
 };
 
-export const insert = async ({ user_id, title, ingredients, steps, recipe_images, video_link }: NewRecipe) => {
-	const { rows } = await db.query<Recipe>(`INSERT INTO recipe (user_id, title, ingredients, steps, recipe_images, video_link) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${RECIPE_COLUMNS}`, [
+export const insert = async ({ user_id, title, ingredients, steps, category, recipe_images, video_link }: NewRecipe) => {
+	const { rows } = await db.query<Recipe>(`INSERT INTO recipe (user_id, title, ingredients, steps, category, recipe_images, video_link) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${RECIPE_COLUMNS}`, [
 		user_id,
 		title,
 		ingredients,
 		steps,
+		category,
 		recipe_images,
 		video_link,
 	]);
 	return rows[0] as Recipe; // INSERT always returns the row.
 };
 
-export const update = async ({ recipe_id, title, ingredients, steps, recipe_images, video_link }: RecipeFields & { recipe_id: number }) => {
-	await db.query("UPDATE recipe SET title = $1, ingredients = $2, steps = $3, recipe_images = $4, video_link = $5 WHERE recipe_id = $6", [title, ingredients, steps, recipe_images, video_link, recipe_id]);
+export const update = async ({ recipe_id, title, ingredients, steps, category, recipe_images, video_link }: RecipeFields & { recipe_id: number }) => {
+	await db.query("UPDATE recipe SET title = $1, ingredients = $2, steps = $3, category = $4, recipe_images = $5, video_link = $6 WHERE recipe_id = $7", [title, ingredients, steps, category, recipe_images, video_link, recipe_id]);
 };
 
 export const remove = async (recipe_id: number) => {

@@ -6,6 +6,8 @@ import { recipeUpload } from "../middleware/upload.ts";
 const router = Router();
 
 router.get("/recipes", controller.getAllDataRecipe);
+router.get("/recipes/search", controller.searchRecipes);
+router.get("/categories", controller.getCategories);
 router.get("/recipes/all", controller.getAllDataWithoutPagination);
 router.get("/recipes/popular", controller.getDataPopular);
 router.post("/recipe/id", controller.getRecipeByUserId);

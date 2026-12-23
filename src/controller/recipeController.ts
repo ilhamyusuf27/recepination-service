@@ -55,9 +55,9 @@ export const getDataWithComment: RequestHandler = async (req, res) => {
 
 export const getRecipeByUserId: RequestHandler = async (req, res) => {
 	const { user_id } = parse(schemas.byUserId, req.body);
-	const result = await model.getByUserId(user_id);
+	const { total_data, result } = await model.getByUserId(user_id, parse(optionalPagination, req.query));
 	assertNotEmpty(result, "This user has no recipes");
-	res.json({ result });
+	res.json({ total_data, result });
 };
 
 export const getRecipeById: RequestHandler = async (req, res) => {
@@ -69,21 +69,31 @@ export const getRecipeByIdParams: RequestHandler = async (req, res) => {
 };
 
 export const getDataByTitle: RequestHandler = async (req, res) => {
-	const { title } = parse(schemas.search, req.params);
+	const { title } = parse(schemas.byTitle, req.params);
 	const result = await model.searchByTitle(title);
 	assertNotEmpty(result, `No recipes found for "${title}"`);
 	res.json(result);
 };
 
+// Unlike the older lists, this one answers with an empty list when nothing matches.
+export const searchRecipes: RequestHandler = async (req, res) => {
+	const { page, limit, ...filters } = parse(schemas.search, req.query);
+	res.json({ ...(await model.search(filters, { page, limit })), page, limit });
+};
+
+export const getCategories: RequestHandler = (req, res) => {
+	res.json({ result: schemas.CATEGORIES });
+};
+
 export const insertNewRecipe: RequestHandler = async (req, res) => {
-	const { title, ingredients, steps, video_link } = parse(schemas.create, req.body);
+	const { title, ingredients, steps, category, video_link } = parse(schemas.create, req.body);
 	const recipe_images = req.file ? await uploadImage(req.file) : null;
-	const result = await model.insert({ user_id: getUser(req).user_id, title, ingredients, steps: steps ?? null, recipe_images, video_link: video_link ?? null });
+	const result = await model.insert({ user_id: getUser(req).user_id, title, ingredients, steps: steps ?? null, category: category ?? null, recipe_images, video_link: video_link ?? null });
 	res.json({ message: "Recipe added successfully", result });
 };
 
 export const updateRecipe: RequestHandler = async (req, res) => {
-	const { recipe_id, title, ingredients, steps, video_link } = parse(schemas.update, req.body);
+	const { recipe_id, title, ingredients, steps, category, video_link } = parse(schemas.update, req.body);
 	const current = await findRecipe(recipe_id);
 	await assertCanModify(getUser(req), current, "You are not allowed to edit this recipe");
 
@@ -92,6 +102,7 @@ export const updateRecipe: RequestHandler = async (req, res) => {
 		title: title ?? current.title,
 		ingredients: ingredients ?? current.ingredients,
 		steps: steps === undefined ? current.steps : steps,
+		category: category === undefined ? current.category : category,
 		recipe_images: req.file ? await uploadImage(req.file) : current.recipe_images,
 		video_link: video_link ?? current.video_link,
 	});

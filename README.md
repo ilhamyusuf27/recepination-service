@@ -18,12 +18,13 @@
 
 ## Features
 
-- **Accounts:** registration with email verification, login, and profile photos
+- **Accounts:** email verification, password reset, confirmed email changes, profile photos and account deletion
 - **Sessions:** 30-minute access tokens with single-use refresh tokens that can be revoked
-- **Recipes:** create, edit, delete and search, with image uploads to Cloudinary
+- **Recipes:** create, edit and delete, with categories and image uploads to Cloudinary
+- **Search:** by title, ingredients and category, in pages
 - **Community:** likes, saves and comments
 - **Permissions:** only the owner or an admin can change a recipe or comment
-- **Safety:** validated input, rate-limited login and registration, and logs without tokens
+- **Safety:** validated input, rate-limited logins, registrations and emails, and logs without tokens
 
 ## Tech stack
 
@@ -70,7 +71,7 @@ npm run dev
 Open <http://localhost:8000/recipes/popular> to see the sample recipes. You can log in as `ani@example.com`, `budi@example.com` or `admin@example.com`, all with the password `password123`.
 
 > [!NOTE]
-> Image uploads need Cloudinary details, and verification emails need a Gmail app password. Everything else works without them.
+> Image uploads need Cloudinary details, and emails need a Gmail app password. Without one, the server prints the link of each email in its log instead.
 
 ## Scripts
 
@@ -109,6 +110,9 @@ Errors always contain a `message`. Invalid input also lists the fields:
 |---|---|---|
 | `POST` | `/registration` | Create an account and send the verification email. With `redirect_to` set to an address in `CORS_ORIGIN`, the link returns there |
 | `GET` | `/user/verify-email?token=` | Verify the email address |
+| `POST` | `/resend-verification` | Send the verification email again. Takes `email` and an optional `redirect_to` |
+| `POST` | `/forgot-password` | Email a link to `<redirect_to>/reset-password?token=`. Takes `email` and `redirect_to` |
+| `POST` | `/reset-password` | Set a new password with `token`, `password` and `rePassword`. Ends all sessions |
 | `POST` | `/login` | Get an access token and a refresh token |
 | `GET` | `/refresh-token` | Get new tokens. Send the **refresh** token as the bearer token |
 | `POST` | `/logout` | Revoke the **refresh** token sent as the bearer token |
@@ -123,8 +127,11 @@ Errors always contain a `message`. Invalid input also lists the fields:
 | `GET` | `/users?page=&limit=` | List public profiles |
 | `GET` | `/users/me` 🔒 | Get your own profile, with email and phone number |
 | `GET` | `/users/:id` | Get one public profile |
-| `PATCH` | `/users/update` 🔒 | Update your profile |
+| `PATCH` | `/users/update` 🔒 | Update your profile. A new `email` needs `current_password`, and applies once the link sent to it is opened |
+| `GET` | `/user/confirm-email?token=` | Confirm a new email address. Returns to `<redirect_to>/email-changed?success=` if that was sent |
+| `PATCH` | `/users/password` 🔒 | Change your password with `current_password`, `password` and `rePassword`. Ends all sessions and returns new tokens |
 | `PATCH` | `/users/upload` 🔒 | Update your photo (`photo_profil`) |
+| `DELETE` | `/users/me` 🔒 | Delete your own account and everything you added. Needs `current_password` |
 | `DELETE` | `/users/delete` 🔒 | Delete a user (admins only) |
 
 </details>
@@ -138,12 +145,14 @@ Errors always contain a `message`. Invalid input also lists the fields:
 | `GET` | `/recipes/all` | List all recipes |
 | `GET` | `/recipes/popular` | List recipes, most liked first. Add `?page=&limit=` for one page |
 | `GET` | `/recipe/trending` | List recipes, newest first. Add `?page=&limit=` for one page |
-| `GET` | `/recipes/find/:title` | Search by title |
+| `GET` | `/recipes/search?q=&ingredients=&category=&page=&limit=` | Search, newest first. `q` looks in titles and ingredients, `ingredients=egg,rice` needs all of them. Every filter is optional |
+| `GET` | `/recipes/find/:title` | Search by title, without pages |
+| `GET` | `/categories` | List the recipe categories |
 | `GET` | `/recipes/comments` | List recipes with their comments |
 | `GET` | `/recipe/id/:id` | Get one recipe |
 | `POST` | `/recipe/recipe-id` | Get one recipe by `recipe_id` in the body |
-| `POST` | `/recipe/id` | List a user's recipes by `user_id` in the body |
-| `POST` | `/recipes/add` 🔒 | Add a recipe, with an optional image (`recipe_images`) |
+| `POST` | `/recipe/id` | List a user's recipes by `user_id` in the body. Add `?page=&limit=` for one page |
+| `POST` | `/recipes/add` 🔒 | Add a recipe, with an optional image (`recipe_images`) and `category` |
 | `PATCH` | `/recipes/edit` 🔒 | Edit a recipe (owner or admin) |
 | `DELETE` | `/delete/recipe/:id` 🔒 | Delete a recipe (owner or admin) |
 
@@ -158,10 +167,10 @@ Send `recipe_id` in the body of the `PATCH` routes. They return all recipes, whi
 |---|---|---|
 | `PATCH` | `/recipes/like`, `/recipes/like-detail` 🔒 | Like a recipe |
 | `PATCH` | `/recipes/un-like`, `/recipes/un-like-detail` 🔒 | Remove your like |
-| `GET` | `/recipes/liked/:id` | List the recipes a user liked |
+| `GET` | `/recipes/liked/:id` | List the recipes a user liked. Add `?page=&limit=` for one page |
 | `PATCH` | `/recipes/save`, `/recipes/save-detail` 🔒 | Save a recipe |
 | `PATCH` | `/recipes/un-save`, `/recipes/un-save-detail` 🔒 | Remove a saved recipe |
-| `GET` | `/recipes/save/:id` | List the recipes a user saved |
+| `GET` | `/recipes/save/:id` | List the recipes a user saved. Add `?page=&limit=` for one page |
 
 </details>
 
@@ -187,12 +196,12 @@ Settings are read from `.env` and checked at startup, so the server names anythi
 | `SECRET_KEY` | Signing tokens. Always required, with at least 32 characters in production |
 | `DATABASE_URL`, or the `DB_*` values | Connecting to PostgreSQL |
 | `ENV_MODE` | `dev` or `prod`. `prod` turns on database TLS and stricter checks |
-| `BASE_URL` | Links in verification emails |
-| `CORS_ORIGIN` | Frontend addresses that may call the API |
+| `BASE_URL` | Links in emails |
+| `CORS_ORIGIN` | Frontend addresses that may call the API, and that links in emails may return to |
 | `TRUST_PROXY` | Correct rate limits behind a proxy |
 | `CLOUD_NAME`, `CLOUD_KEY`, `CLOUD_SECRET` | Image uploads |
-| `EMAIL`, `PASS_EMAIL` | Verification emails |
-| `DEMO_EMAIL` | Optional. Stops visitors from changing the email of a shared demo account |
+| `EMAIL`, `PASS_EMAIL` | Sending emails |
+| `DEMO_EMAIL` | Optional. Stops visitors from changing the email or password of a shared demo account, or deleting it |
 
 ## How it works
 
@@ -230,7 +239,7 @@ I first built this API in 2022 while learning backend development. In 2026 I cam
 |---|---|---|
 | **Language** | JavaScript | TypeScript in strict mode |
 | **Known vulnerabilities** (`npm audit`) | 42, 5 of them critical | 0 when last checked, December 2026 |
-| **Automated tests** | None | 79 |
+| **Automated tests** | None | 108 |
 | **Private data** | Password hashes returned by a public route | Only the ID, name and photo are public |
 | **Permissions** | Trusted the `user_id` in the request | Uses the verified token |
 | **Likes and saves** | Arrays that were wiped when one user unliked | Their own tables with unique keys |

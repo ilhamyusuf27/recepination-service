@@ -30,7 +30,7 @@ describe("moving likes and saves into tables", () => {
 		expect(await pairs("recipe_likes")).toEqual([[1, 1], [1, 3], [2, 2]]);
 		expect(await pairs("recipe_saves")).toEqual([[1, 2], [3, 3]]);
 
-		await migrate(pg, { direction: "down", count: 2 });
+		await migrate(pg, { direction: "down", count: 3 });
 		expect(await rows("SELECT likes, save FROM recipe ORDER BY recipe_id")).toEqual([
 			{ likes: ["1", "3"], save: ["2"] },
 			{ likes: ["2"], save: [] },
@@ -54,7 +54,7 @@ it("adds steps and room for long ingredients, and can be undone", async () => {
 	await pg.exec("INSERT INTO recipe (title, ingredients) VALUES ('a', 'salt')");
 	await migrate(pg);
 	await pg.exec("UPDATE recipe SET ingredients = repeat('x', 2000), steps = 'Mix'");
-	await migrate(pg, { direction: "down", count: 1 });
+	await migrate(pg, { direction: "down", count: 2 });
 	expect(await rows("SELECT length(ingredients) AS length FROM recipe")).toEqual([{ length: 300 }]);
 });
 

@@ -22,8 +22,8 @@ const seed = async (client: PoolClient) => {
 		]);
 		return result.rows[0]!.user_id;
 	};
-	const addRecipe = async (user_id: number, title: string, ingredients: string, steps: string) => {
-		const result = await client.query<{ recipe_id: number }>("INSERT INTO recipe (user_id, title, ingredients, steps, video_link) VALUES ($1, $2, $3, $4, '{}') RETURNING recipe_id", [user_id, title, ingredients, steps]);
+	const addRecipe = async (user_id: number, title: string, ingredients: string, steps: string, category: string) => {
+		const result = await client.query<{ recipe_id: number }>("INSERT INTO recipe (user_id, title, ingredients, steps, category, video_link) VALUES ($1, $2, $3, $4, $5, '{}') RETURNING recipe_id", [user_id, title, ingredients, steps, category]);
 		return result.rows[0]!.recipe_id;
 	};
 
@@ -31,9 +31,9 @@ const seed = async (client: PoolClient) => {
 	const ani = await addUser("Ani", "user");
 	const budi = await addUser("Budi", "user");
 
-	const nasiGoreng = await addRecipe(ani, "Nasi Goreng", "Rice, egg, shallots, garlic, sweet soy sauce, chili", "Fry the shallots, garlic and chili.\nAdd the egg, then the rice.\nSeason with sweet soy sauce.");
-	const bulgogi = await addRecipe(budi, "Beef Bulgogi", "Beef, soy sauce, pear, garlic, sesame oil", "Blend the pear, garlic, soy sauce and sesame oil.\nMarinate the beef for an hour.\nGrill over high heat.");
-	await addRecipe(budi, "Banana Smoothie", "Banana, milk, honey", "Blend everything until smooth.");
+	const nasiGoreng = await addRecipe(ani, "Nasi Goreng", "Rice, egg, shallots, garlic, sweet soy sauce, chili", "Fry the shallots, garlic and chili.\nAdd the egg, then the rice.\nSeason with sweet soy sauce.", "Main course");
+	const bulgogi = await addRecipe(budi, "Beef Bulgogi", "Beef, soy sauce, pear, garlic, sesame oil", "Blend the pear, garlic, soy sauce and sesame oil.\nMarinate the beef for an hour.\nGrill over high heat.", "Main course");
+	await addRecipe(budi, "Banana Smoothie", "Banana, milk, honey", "Blend everything until smooth.", "Drink");
 
 	await client.query("INSERT INTO recipe_likes (user_id, recipe_id) VALUES ($1, $4), ($2, $4), ($3, $4), ($2, $5)", [admin, ani, budi, nasiGoreng, bulgogi]);
 	await client.query("INSERT INTO recipe_saves (user_id, recipe_id) VALUES ($1, $2)", [budi, nasiGoreng]);
