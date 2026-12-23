@@ -1,0 +1,110 @@
+import db from "../database/pool.ts";
+import type { Recipe, RecipeWithAuthor } from "../types.ts";
+
+type ReactionTable = "recipe_likes" | "recipe_saves";
+
+// Likes and saves live in their own tables, but the API returns them as arrays of user ids.
+const userIds = (table: ReactionTable) => `ARRAY(SELECT user_id::varchar FROM ${table} WHERE ${table}.recipe_id = recipe.recipe_id ORDER BY created_at, user_id)`;
+const RECIPE_COLUMNS = `recipe.*, ${userIds("recipe_saves")} AS save, ${userIds("recipe_likes")} AS likes`;
+const SELECT_WITH_AUTHOR = `SELECT ${RECIPE_COLUMNS}, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id`;
+
+type RecipeFields = Pick<Recipe, "title" | "ingredients" | "recipe_images" | "video_link">;
+type NewRecipe = RecipeFields & { user_id: number };
+
+export const countAll = async () => {
+	const { rows } = await db.query<{ total: number }>("SELECT COUNT(*)::int AS total FROM recipe");
+	return rows[0]?.total ?? 0;
+};
+
+export const getAll = async () => {
+	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} ORDER BY recipe_id DESC`);
+	return rows;
+};
+
+export const getPage = async ({ page, limit }: { page: number; limit: number }) => {
+	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} ORDER BY recipe_id LIMIT $1 OFFSET $2`, [limit, (page - 1) * limit]);
+	return rows;
+};
+
+export const getPopular = async () => {
+	const { rows } = await db.query<RecipeWithAuthor>(
+		`${SELECT_WITH_AUTHOR} ORDER BY (SELECT COUNT(*) FROM recipe_likes WHERE recipe_likes.recipe_id = recipe.recipe_id) DESC, recipe_id DESC`
+	);
+	return rows;
+};
+
+export const getTrending = async () => {
+	const { rows } = await db.query<Recipe>(`SELECT ${RECIPE_COLUMNS} FROM recipe ORDER BY recipe_id DESC`);
+	return rows;
+};
+
+export const getById = async (recipe_id: number) => {
+	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe_id = $1`, [recipe_id]);
+	return rows[0];
+};
+
+export const getByUserId = async (user_id: number) => {
+	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe.user_id = $1 ORDER BY recipe_id DESC`, [user_id]);
+	return rows;
+};
+
+export const getLikedBy = async (user_id: number) => {
+	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe_id IN (SELECT recipe_id FROM recipe_likes WHERE user_id = $1) ORDER BY recipe_id DESC`, [user_id]);
+	return rows;
+};
+
+export const getSavedBy = async (user_id: number) => {
+	const { rows } = await db.query<RecipeWithAuthor>(`${SELECT_WITH_AUTHOR} WHERE recipe_id IN (SELECT recipe_id FROM recipe_saves WHERE user_id = $1) ORDER BY recipe_id DESC`, [user_id]);
+	return rows;
+};
+
+export const searchByTitle = async (title: string) => {
+	// Escaped so that % and _ are searched for literally.
+	const pattern = `%${title.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
+	const { rows } = await db.query<Recipe>(`SELECT ${RECIPE_COLUMNS} FROM recipe WHERE LOWER(title) LIKE $1`, [pattern]);
+	return rows;
+};
+
+export const getWithComments = async () => {
+	const { rows } = await db.query<Pick<Recipe, "recipe_id" | "title" | "ingredients"> & { comment_id: number; comment: string }>(
+		`SELECT recipe.recipe_id, recipe.title, recipe.ingredients, comments.comment_id, comments.comment
+		FROM recipe INNER JOIN comments ON recipe.recipe_id = comments.recipe_id
+		ORDER BY recipe.recipe_id`
+	);
+	return rows;
+};
+
+export const insert = async ({ user_id, title, ingredients, recipe_images, video_link }: NewRecipe) => {
+	const { rows } = await db.query<Recipe>(`INSERT INTO recipe (user_id, title, ingredients, recipe_images, video_link) VALUES ($1, $2, $3, $4, $5) RETURNING ${RECIPE_COLUMNS}`, [
+		user_id,
+		title,
+		ingredients,
+		recipe_images,
+		video_link,
+	]);
+	return rows[0] as Recipe; // INSERT always returns the row.
+};
+
+export const update = async ({ recipe_id, title, ingredients, recipe_images, video_link }: RecipeFields & { recipe_id: number }) => {
+	await db.query("UPDATE recipe SET title = $1, ingredients = $2, recipe_images = $3, video_link = $4 WHERE recipe_id = $5", [title, ingredients, recipe_images, video_link, recipe_id]);
+};
+
+export const remove = async (recipe_id: number) => {
+	await db.query("DELETE FROM recipe WHERE recipe_id = $1", [recipe_id]);
+};
+
+// These return false when there was nothing to change.
+const addTo = (table: ReactionTable) => async (user_id: number, recipe_id: number) => {
+	const { rowCount } = await db.query(`INSERT INTO ${table} (user_id, recipe_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user_id, recipe_id]);
+	return Boolean(rowCount);
+};
+
+const removeFrom = (table: ReactionTable) => async (user_id: number, recipe_id: number) => {
+	const { rowCount } = await db.query(`DELETE FROM ${table} WHERE user_id = $1 AND recipe_id = $2`, [user_id, recipe_id]);
+	return Boolean(rowCount);
+};
+
+export const addLike = addTo("recipe_likes");
+export const removeLike = removeFrom("recipe_likes");
+export const addSave = addTo("recipe_saves");
+export const removeSave = removeFrom("recipe_saves");
