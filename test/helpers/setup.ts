@@ -50,6 +50,7 @@ export const createTestApp = async () => {
 		CORS_ORIGIN: "http://localhost:3000,https://recipenation.vercel.app",
 		TRUST_PROXY: "0",
 		LOG_LEVEL: "silent",
+		DEMO_EMAIL: "demo@mail.test",
 	});
 
 	// Uploads are written relative to the working directory; keep them out of the repo.

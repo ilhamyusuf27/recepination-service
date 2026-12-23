@@ -12,7 +12,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)
 
-[Quick start](#quick-start) · [API](#api) · [Configuration](#configuration) · [What I improved](#what-i-improved) · [Frontend repo](https://github.com/ilhamyusuf27/recipenation-next-js)
+[Quick start](#quick-start) · [API](#api) · [Configuration](#configuration) · [What I improved](#what-i-improved) · Frontends: [React](https://github.com/ilhamyusuf27/React-FrontEnd-Recipenation) and [Next.js](https://github.com/ilhamyusuf27/recipenation-next-js)
 
 </div>
 
@@ -192,6 +192,7 @@ Settings are read from `.env` and checked at startup, so the server names anythi
 | `TRUST_PROXY` | Correct rate limits behind a proxy |
 | `CLOUD_NAME`, `CLOUD_KEY`, `CLOUD_SECRET` | Image uploads |
 | `EMAIL`, `PASS_EMAIL` | Verification emails |
+| `DEMO_EMAIL` | Optional. Stops visitors from changing the email of a shared demo account |
 
 ## How it works
 
@@ -229,7 +230,7 @@ I first built this API in 2022 while learning backend development. In 2026 I cam
 |---|---|---|
 | **Language** | JavaScript | TypeScript in strict mode |
 | **Known vulnerabilities** (`npm audit`) | 42, 5 of them critical | 0 when last checked, December 2026 |
-| **Automated tests** | None | 78 |
+| **Automated tests** | None | 79 |
 | **Private data** | Password hashes returned by a public route | Only the ID, name and photo are public |
 | **Permissions** | Trusted the `user_id` in the request | Uses the verified token |
 | **Likes and saves** | Arrays that were wiped when one user unliked | Their own tables with unique keys |

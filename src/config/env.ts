@@ -17,6 +17,7 @@ const schema = z
 		CLOUD_SECRET: optional(z.string().optional()),
 		EMAIL: optional(z.email().optional()),
 		PASS_EMAIL: optional(z.string().optional()),
+		DEMO_EMAIL: optional(z.email().optional()),
 	})
 	.superRefine((env, context) => {
 		if (env.ENV_MODE !== "prod") return;

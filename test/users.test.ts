@@ -54,6 +54,13 @@ describe("profile updates", () => {
 		expect((await update({ email: "nope" })).status).toBe(400);
 		expect((await update({ email: bob.email })).status).toBe(409);
 	});
+	it("keep the demo account's email", async () => {
+		const demo = await t.createUser("demo");
+		const update = (data: object) => t.api("patch", "/users/update", demo).send(data);
+		expect((await update({ email: "mine@mail.test" })).status).toBe(403);
+		expect((await update({ email: demo.email, name: "Demo cook" })).status).toBe(200);
+		expect(await find(demo)).toMatchObject({ email: demo.email, name: "Demo cook" });
+	});
 	it("store the uploaded photo's Cloudinary URL", async () => {
 		const res = await t.api("patch", "/users/upload", bob).attach("photo_profil", png, "me.png");
 		expect(res.status).toBe(200);

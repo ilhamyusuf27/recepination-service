@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import env from "../config/env.ts";
 import { hasCode, UNIQUE_VIOLATION } from "../database/errors.ts";
 import { getUser } from "../middleware/authenticate.ts";
 import * as model from "../model/usersModel.ts";
@@ -40,6 +41,10 @@ export const updateUser: RequestHandler = async (req, res) => {
 	const current = await model.getById(user_id);
 	if (!current) {
 		throw new HttpError(404, "User not found");
+	}
+	// Anyone can log in to the demo account, so a new address would lock everyone else out.
+	if (email && email !== current.email && current.email === env.DEMO_EMAIL) {
+		throw new HttpError(403, "The demo account's email cannot be changed");
 	}
 
 	const photo_profil = req.file ? await uploadImage(req.file) : current.photo_profil;
