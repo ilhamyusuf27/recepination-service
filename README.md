@@ -107,7 +107,7 @@ Errors always contain a `message`. Invalid input also lists the fields:
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/registration` | Create an account and send the verification email |
+| `POST` | `/registration` | Create an account and send the verification email. With `redirect_to` set to an address in `CORS_ORIGIN`, the link returns there |
 | `GET` | `/user/verify-email?token=` | Verify the email address |
 | `POST` | `/login` | Get an access token and a refresh token |
 | `GET` | `/refresh-token` | Get new tokens. Send the **refresh** token as the bearer token |
@@ -121,6 +121,7 @@ Errors always contain a `message`. Invalid input also lists the fields:
 | Method | Route | Description |
 |---|---|---|
 | `GET` | `/users?page=&limit=` | List public profiles |
+| `GET` | `/users/me` 🔒 | Get your own profile, with email and phone number |
 | `GET` | `/users/:id` | Get one public profile |
 | `PATCH` | `/users/update` 🔒 | Update your profile |
 | `PATCH` | `/users/upload` 🔒 | Update your photo (`photo_profil`) |
@@ -135,8 +136,8 @@ Errors always contain a `message`. Invalid input also lists the fields:
 |---|---|---|
 | `GET` | `/recipes?page=&limit=` | List recipes in pages |
 | `GET` | `/recipes/all` | List all recipes |
-| `GET` | `/recipes/popular` | List recipes, most liked first |
-| `GET` | `/recipe/trending` | List recipes, newest first |
+| `GET` | `/recipes/popular` | List recipes, most liked first. Add `?page=&limit=` for one page |
+| `GET` | `/recipe/trending` | List recipes, newest first. Add `?page=&limit=` for one page |
 | `GET` | `/recipes/find/:title` | Search by title |
 | `GET` | `/recipes/comments` | List recipes with their comments |
 | `GET` | `/recipe/id/:id` | Get one recipe |
@@ -228,7 +229,7 @@ I first built this API in 2022 while learning backend development. In 2026 I cam
 |---|---|---|
 | **Language** | JavaScript | TypeScript in strict mode |
 | **Known vulnerabilities** (`npm audit`) | 42, 5 of them critical | 0 when last checked, December 2026 |
-| **Automated tests** | None | 70 |
+| **Automated tests** | None | 78 |
 | **Private data** | Password hashes returned by a public route | Only the ID, name and photo are public |
 | **Permissions** | Trusted the `user_id` in the request | Uses the verified token |
 | **Likes and saves** | Arrays that were wiped when one user unliked | Their own tables with unique keys |

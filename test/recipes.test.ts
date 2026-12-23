@@ -32,6 +32,17 @@ describe("reading", () => {
 	it("searches for % and _ literally", async () => {
 		expect((await t.api("get", "/recipes/find/%25")).status).toBe(404);
 	});
+	it("returns whole popular and trending lists, or one page when a limit is given", async () => {
+		const total = (await t.api("get", "/recipes/all")).body.total_data;
+		for (const url of ["/recipes/popular", "/recipe/trending"]) {
+			const all = (await t.api("get", url)).body;
+			expect(all.result).toHaveLength(total);
+			const page = (await t.api("get", `${url}?page=2&limit=1`)).body;
+			expect(page.result).toEqual([all.result[1]]);
+			expect(page.total_data ?? page.totel_data).toBe(total);
+			expect((await t.api("get", `${url}?limit=0`)).status).toBe(400);
+		}
+	});
 	it("rejects invalid pages", async () => {
 		for (const query of ["page=0", "limit=-1", "limit=1000", "page=abc"]) {
 			expect((await t.api("get", `/recipes?${query}`)).status).toBe(400);
@@ -60,12 +71,29 @@ describe("adding with invalid data", () => {
 	it("is refused", async () => {
 		expect((await add({ title: "" })).body.message).toBe("Title is required");
 		expect((await add({ title: "a".repeat(151) })).status).toBe(400);
-		expect((await add({ ingredients: "a".repeat(256) })).status).toBe(400);
+		expect((await add({ ingredients: "a".repeat(2001) })).status).toBe(400);
 	});
 	it("accepts empty video fields, as sent by the frontend form", async () => {
 		expect((await add({ video_link: "{}" })).body.result.video_link).toEqual([]);
 		expect((await add({ video_link: "{a,,b}" })).body.result.video_link).toEqual(["a", "b"]);
 		expect((await add({})).status).toBe(200);
+	});
+});
+
+describe("steps", () => {
+	it("can be added, kept, changed and cleared", async () => {
+		const { recipe_id } = (await t.api("post", "/recipes/add", ann).send({ title: "Egg", ingredients: "Egg", steps: " Boil it " })).body.result;
+		const stepsAfter = async (data: object) => {
+			expect((await t.api("patch", "/recipes/edit", ann).send({ recipe_id, ...data })).status).toBe(200);
+			return (await find(recipe_id))?.steps;
+		};
+		expect(await stepsAfter({ title: "Eggs" })).toBe("Boil it");
+		expect(await stepsAfter({ steps: "Fry it" })).toBe("Fry it");
+		expect(await stepsAfter({ steps: "" })).toBeNull();
+	});
+	it("are optional and limited", async () => {
+		expect((await t.api("post", "/recipes/add", ann).send({ title: "Egg", ingredients: "Egg" })).body.result.steps).toBeNull();
+		expect((await t.api("post", "/recipes/add", ann).send({ title: "Egg", ingredients: "Egg", steps: "a".repeat(10001) })).status).toBe(400);
 	});
 });
 
