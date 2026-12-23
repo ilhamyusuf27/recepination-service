@@ -54,8 +54,8 @@ export const insert = async ({ name, phone_number, email, password, email_token 
 	return rows[0] as OwnUser; // INSERT always returns the row.
 };
 
-export const update = async ({ user_id, name, phone_number, email, photo_profil }: Omit<OwnUser, "isverified" | "role">) => {
-	await db.query("UPDATE users SET name = $1, phone_number = $2, email = $3, photo_profil = $4 WHERE user_id = $5", [name, phone_number, email, photo_profil, user_id]);
+export const update = async ({ user_id, name, phone_number, photo_profil }: Omit<OwnUser, "email" | "isverified" | "role">) => {
+	await db.query("UPDATE users SET name = $1, phone_number = $2, photo_profil = $3 WHERE user_id = $4", [name, phone_number, photo_profil, user_id]);
 };
 
 export const updatePhoto = async (user_id: number, photo_profil: string) => {
@@ -63,8 +63,26 @@ export const updatePhoto = async (user_id: number, photo_profil: string) => {
 	return Boolean(rowCount);
 };
 
+/** Also ends all sessions and cancels links that were sent by email. */
+export const changePassword = async (user_id: number, password: string) => {
+	await db.query(
+		`WITH ended AS (DELETE FROM refresh_tokens WHERE user_id = $2), cancelled AS (DELETE FROM account_tokens WHERE user_id = $2)
+		UPDATE users SET password = $1 WHERE user_id = $2`,
+		[password, user_id]
+	);
+};
+
 export const updatePassword = async (user_id: number, password: string) => {
 	await db.query("UPDATE users SET password = $1 WHERE user_id = $2", [password, user_id]);
+};
+
+/** For a new verification email. An earlier link keeps working. Returns undefined unless the account is unverified. */
+export const getUnverified = async (email: string, new_token: string) => {
+	const { rows } = await db.query<{ name: string; email_token: string }>(
+		"UPDATE users SET email_token = COALESCE(email_token, $2) WHERE email = $1 AND isverified IS NOT TRUE RETURNING name, email_token",
+		[email, new_token]
+	);
+	return rows[0];
 };
 
 /** Activates the account the token belongs to. Returns undefined for an unknown or used token. */

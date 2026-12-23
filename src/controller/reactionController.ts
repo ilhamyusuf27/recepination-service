@@ -3,7 +3,7 @@ import { getUser } from "../middleware/authenticate.ts";
 import * as model from "../model/recipeModel.ts";
 import type { RecipeWithAuthor } from "../types.ts";
 import HttpError from "../utils/HttpError.ts";
-import { idParam, parse } from "../validators/common.ts";
+import { idParam, optionalPagination, parse } from "../validators/common.ts";
 import { byRecipeId } from "../validators/recipes.ts";
 
 interface Messages {
@@ -33,13 +33,13 @@ const change =
 	};
 
 const list =
-	(getRecipes: (user_id: number) => Promise<RecipeWithAuthor[]>, notFound: string): RequestHandler =>
+	(getRecipes: typeof model.getLikedBy, notFound: string): RequestHandler =>
 	async (req, res) => {
-		const result = await getRecipes(parse(idParam("User id"), req.params).id);
+		const { total_data, result } = await getRecipes(parse(idParam("User id"), req.params).id, parse(optionalPagination, req.query));
 		if (!result.length) {
 			throw new HttpError(404, notFound);
 		}
-		res.json({ total_data: result.length, result });
+		res.json({ total_data, result });
 	};
 
 const LIKE: Messages = { success: "Recipe liked", unchanged: [400, "You already liked this recipe"] };

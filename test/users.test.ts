@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { UserRow } from "../src/types.ts";
-import { createTestApp, UPLOADED_URL, type TestApp, type TestUser } from "./helpers/setup.ts";
+import { createTestApp, PASSWORD, UPLOADED_URL, type TestApp, type TestUser } from "./helpers/setup.ts";
 
 let t: TestApp;
 let ann: TestUser, bob: TestUser, admin: TestUser;
@@ -52,7 +52,14 @@ describe("profile updates", () => {
 		expect((await update({ name: "", phone_number: " " })).status).toBe(200);
 		expect(await find(ann)).toMatchObject({ name: "ann", phone_number: "0812" });
 		expect((await update({ email: "nope" })).status).toBe(400);
-		expect((await update({ email: bob.email })).status).toBe(409);
+		expect((await update({ email: bob.email, current_password: PASSWORD })).status).toBe(409);
+	});
+	it("keep the demo account's email", async () => {
+		const demo = await t.createUser("demo");
+		const update = (data: object) => t.api("patch", "/users/update", demo).send(data);
+		expect((await update({ email: "mine@mail.test" })).status).toBe(403);
+		expect((await update({ email: demo.email, name: "Demo cook" })).status).toBe(200);
+		expect(await find(demo)).toMatchObject({ email: demo.email, name: "Demo cook" });
 	});
 	it("store the uploaded photo's Cloudinary URL", async () => {
 		const res = await t.api("patch", "/users/upload", bob).attach("photo_profil", png, "me.png");
