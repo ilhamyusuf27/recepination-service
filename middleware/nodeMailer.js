@@ -1,4 +1,3 @@
-require("dotenv").config();
 const nodemailer = require("nodemailer");
 
 if (process.env.ENV_MODE === "prod" && !process.env.BASE_URL) {

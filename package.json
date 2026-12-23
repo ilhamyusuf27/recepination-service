@@ -22,8 +22,10 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "standard && node my-tests.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "vitest run",
+    "lint": "eslint ."
   },
   "repository": {
     "type": "git",
@@ -34,5 +36,10 @@
   "bugs": {
     "url": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga/issues"
   },
-  "homepage": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga#readme"
+  "homepage": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga#readme",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
 }

@@ -1,3 +1,7 @@
+CREATE SEQUENCE IF NOT EXISTS public.users_user_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.recipe_recipe_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.comments_comment_id_seq;
+
 CREATE TABLE IF NOT EXISTS public.users
 (
     user_id integer NOT NULL DEFAULT nextval('users_user_id_seq'::regclass),
@@ -11,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.users
     role character varying(10) COLLATE pg_catalog."default" DEFAULT 'user'::character varying,
     CONSTRAINT users_pkey PRIMARY KEY (user_id),
     CONSTRAINT users_email_key UNIQUE (email)
-)
+);
 
 CREATE TABLE IF NOT EXISTS public.recipe
 (
@@ -28,7 +32,7 @@ CREATE TABLE IF NOT EXISTS public.recipe
         REFERENCES public.users (user_id) MATCH SIMPLE
         ON UPDATE NO ACTION
         ON DELETE CASCADE
-)
+);
 
 CREATE TABLE IF NOT EXISTS public.comments
 (
@@ -47,8 +51,7 @@ CREATE TABLE IF NOT EXISTS public.comments
         REFERENCES public.users (user_id) MATCH SIMPLE
         ON UPDATE NO ACTION
         ON DELETE CASCADE
-)
-;
+);
 
 CREATE TABLE IF NOT EXISTS public.refresh_tokens
 (
