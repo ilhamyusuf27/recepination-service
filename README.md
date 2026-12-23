@@ -42,8 +42,8 @@ You need [Node.js](https://nodejs.org) 24.3 or newer, and Docker or Podman for t
 **1. Get the code**
 
 ```bash
-git clone https://github.com/ilhamyusuf27/rest-api-cafe-bunga.git
-cd rest-api-cafe-bunga
+git clone https://github.com/ilhamyusuf27/recepination-service.git
+cd recepination-service
 npm install
 ```
 

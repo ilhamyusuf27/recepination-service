@@ -32,14 +32,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ilhamyusuf27/rest-api-cafe-bunga.git"
+    "url": "git+https://github.com/ilhamyusuf27/recepination-service.git"
   },
   "author": "",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga/issues"
+    "url": "https://github.com/ilhamyusuf27/recepination-service/issues"
   },
-  "homepage": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga#readme",
+  "homepage": "https://github.com/ilhamyusuf27/recepination-service#readme",
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^10.0.1",
