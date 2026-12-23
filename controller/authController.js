@@ -22,10 +22,10 @@ const login = async (req, res) => {
 
 	const passwordMatches = await bcrypt.compare(password, user?.password || DUMMY_HASH);
 	if (!user || !passwordMatches) {
-		throw new HttpError(401, "Wrong email or password!");
+		throw new HttpError(401, "Wrong email or password");
 	}
 	if (!user.isverified) {
-		throw new HttpError(401, "Please verified your email first!");
+		throw new HttpError(401, "Please verify your email first");
 	}
 
 	// Older accounts were hashed at another cost.
@@ -34,7 +34,7 @@ const login = async (req, res) => {
 	}
 
 	res.json({
-		message: "Login successfully",
+		message: "Logged in successfully",
 		token: signAccessToken(user),
 		refresh_token: await refreshTokenModel.createToken(user.user_id),
 		data: {
@@ -56,7 +56,7 @@ const insertNewUser = async (req, res) => {
 		user = await userModel.insert({ name, phone_number, email, password: hash, email_token });
 	} catch (error) {
 		if (error.code === UNIQUE_VIOLATION) {
-			throw new HttpError(409, "Email already exist");
+			throw new HttpError(409, "Email is already in use");
 		}
 		throw error;
 	}
@@ -65,7 +65,7 @@ const insertNewUser = async (req, res) => {
 	sendMail({ name, email, email_token }).catch((error) => logger.error({ err: error, user_id: user.user_id }, "Verification email failed"));
 
 	res.json({
-		message: "Data added successfully. Verification email is sent to your email!!!",
+		message: "Account created. Please check your email to verify it",
 		result: user,
 	});
 };
@@ -75,7 +75,7 @@ const verifiedEmail = async (req, res) => {
 	if (!user) {
 		throw new HttpError(400, "Token is invalid");
 	}
-	res.json({ message: "Email has been successfully verified!", result: user });
+	res.json({ message: "Email verified successfully", result: user });
 };
 
 // Expects the refresh token from login as the bearer token, and replaces it with a new one.
@@ -91,7 +91,7 @@ const refreshToken = async (req, res) => {
 
 const logout = async (req, res) => {
 	await refreshTokenModel.consumeToken(getBearerToken(req));
-	res.json({ message: "Logout successfully" });
+	res.json({ message: "Logged out successfully" });
 };
 
 module.exports = { login, insertNewUser, verifiedEmail, refreshToken, logout };

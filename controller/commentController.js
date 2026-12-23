@@ -13,7 +13,7 @@ const findComment = async (comment_id) => {
 const showAllComment = async (req, res) => {
 	const data = await model.getAll();
 	if (!data.length) {
-		throw new HttpError(404, "Data not found");
+		throw new HttpError(404, "No comments found");
 	}
 	res.json({ data });
 };
@@ -21,7 +21,7 @@ const showAllComment = async (req, res) => {
 const getDataByRecipeId = async (req, res) => {
 	const result = await model.getByRecipeId(req.valid.params.id);
 	if (!result.length) {
-		throw new HttpError(404, "Comment not found");
+		throw new HttpError(404, "No comments found");
 	}
 	res.json({ totalData: result.length, result });
 };
@@ -34,14 +34,14 @@ const insertComment = async (req, res) => {
 
 const updateComment = async (req, res) => {
 	const { comment_id, comment } = req.valid.body;
-	await assertCanModify(req.user, await findComment(comment_id), "You are prohibited from editing this comment.");
+	await assertCanModify(req.user, await findComment(comment_id), "You are not allowed to edit this comment");
 	await model.update(comment_id, comment);
-	res.json({ message: "Comment has been change successfully" });
+	res.json({ message: "Comment updated successfully" });
 };
 
 const deleteComment = async (req, res) => {
 	const { comment_id } = req.valid.body;
-	await assertCanModify(req.user, await findComment(comment_id), "You are prohibited from deleting this comment.");
+	await assertCanModify(req.user, await findComment(comment_id), "You are not allowed to delete this comment");
 	await model.remove(comment_id);
 	res.json({ message: `Comment deleted successfully` });
 };

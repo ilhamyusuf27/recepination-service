@@ -6,7 +6,7 @@ const HttpError = require("../utils/HttpError");
 const getBearerToken = (req) => {
 	const [scheme, token] = (req.headers.authorization || "").split(" ");
 	if (scheme.toLowerCase() !== "bearer" || !token) {
-		throw new HttpError(401, "Please input token first");
+		throw new HttpError(401, "Please log in first");
 	}
 	return token;
 };
@@ -16,7 +16,7 @@ const authenticationToken = (req, res, next) => {
 	try {
 		req.user = jwt.verify(token, env.SECRET_KEY, { algorithms: ["HS256"] });
 	} catch (error) {
-		throw new HttpError(401, error.name === "TokenExpiredError" ? "Token expired, please login again" : "Token is invalid");
+		throw new HttpError(401, error.name === "TokenExpiredError" ? "Your session has expired, please log in again" : "Token is invalid");
 	}
 	next();
 };
@@ -24,7 +24,7 @@ const authenticationToken = (req, res, next) => {
 // The role is read from the database, so a demotion applies at once.
 const requireAdmin = async (req, res, next) => {
 	if (!(await userModel.isAdmin(req.user.user_id))) {
-		throw new HttpError(403, "Sorry, users are not allowed!");
+		throw new HttpError(403, "Only admins are allowed to do this");
 	}
 	next();
 };

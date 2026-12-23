@@ -14,7 +14,7 @@ const createUpload = (directory, field) =>
 			if (IMAGE_TYPES.includes(file.mimetype)) {
 				cb(null, true);
 			} else {
-				cb(new HttpError(400, "Only .png, .jpg, .jpeg format allowed"));
+				cb(new HttpError(400, "Only .png, .jpg and .jpeg images are allowed"));
 			}
 		},
 		limits: { fileSize: MAX_SIZE },

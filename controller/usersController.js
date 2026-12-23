@@ -8,7 +8,7 @@ const getDataUsers = async (req, res) => {
 	const { page, limit } = req.valid.query;
 	const [total_data, result] = await Promise.all([model.countAll(), model.getPage({ page, limit })]);
 	if (!result.length) {
-		throw new HttpError(404, "Data users not found");
+		throw new HttpError(404, "No users found");
 	}
 	res.json({ total_data, result, page, limit });
 };
@@ -17,7 +17,7 @@ const getDataById = async (req, res) => {
 	const { id } = req.valid.params;
 	const user = await model.getPublicById(id);
 	if (!user) {
-		throw new HttpError(404, `User with id-${id} not found!!!`);
+		throw new HttpError(404, "User not found");
 	}
 	res.json({ result: [user] });
 };
@@ -28,7 +28,7 @@ const updateUser = async (req, res) => {
 
 	const current = await model.getById(user_id);
 	if (!current) {
-		throw new HttpError(404, `User dengan id-${user_id} tidak ditemukan`);
+		throw new HttpError(404, "User not found");
 	}
 
 	const photo_profil = req.file ? await uploadImage(req.file) : current.photo_profil;
@@ -42,11 +42,11 @@ const updateUser = async (req, res) => {
 		});
 	} catch (error) {
 		if (error.code === UNIQUE_VIOLATION) {
-			throw new HttpError(409, "Email already exist");
+			throw new HttpError(409, "Email is already in use");
 		}
 		throw error;
 	}
-	res.json({ message: `Data user dengan id-${user_id} berhasil di update` });
+	res.json({ message: "Profile updated successfully" });
 };
 
 const updateImageUser = async (req, res) => {
@@ -55,17 +55,17 @@ const updateImageUser = async (req, res) => {
 		throw new HttpError(400, "Please upload an image");
 	}
 	if (!(await model.updatePhoto(user_id, await uploadImage(req.file)))) {
-		throw new HttpError(404, `User dengan id-${user_id} tidak ditemukan`);
+		throw new HttpError(404, "User not found");
 	}
-	res.json({ message: "Data images berhasil diubah" });
+	res.json({ message: "Photo updated successfully" });
 };
 
 const deleteUser = async (req, res) => {
 	const { user_id } = req.valid.body;
 	if (!(await model.remove(user_id))) {
-		throw new HttpError(404, `User dengan id-${user_id} tidak ditemukan`);
+		throw new HttpError(404, "User not found");
 	}
-	res.json({ message: `User id:${user_id} berhasil dihapus` });
+	res.json({ message: "User deleted successfully" });
 };
 
 module.exports = { getDataUsers, getDataById, updateUser, deleteUser, updateImageUser };

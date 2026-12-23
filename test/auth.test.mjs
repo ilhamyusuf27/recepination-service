@@ -43,7 +43,7 @@ describe("login", () => {
 	it("is blocked until the email is verified", async () => {
 		const res = await login("unverified@mail.test");
 		expect(res.status).toBe(401);
-		expect(res.body.message).toMatch(/verified/);
+		expect(res.body.message).toMatch(/verify your email/);
 	});
 	it("upgrades password hashes made with another cost", async () => {
 		const cid = await t.createUser("cid");

@@ -14,7 +14,7 @@ const toResponse = (error) => {
 		return { status: 400, body: { message: errors[0].message, errors } };
 	}
 	if (error instanceof MulterError) {
-		return { status: 400, body: { message: error.code === "LIMIT_FILE_SIZE" ? "File too large, maximum 1mb" : error.message } };
+		return { status: 400, body: { message: error.code === "LIMIT_FILE_SIZE" ? "File is too large, the maximum is 1 MB" : error.message } };
 	}
 	if (error.code === FOREIGN_KEY_VIOLATION) {
 		return { status: 404, body: { message: "The recipe or user no longer exists" } };
