@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "./helpers/setup.ts";
 
 let pg: PGlite;
-beforeEach(() => {
+beforeEach(async () => {
 	pg = new PGlite();
+	await pg.waitReady; // Slow to start, so it should not count towards the test's time limit.
 });
 
 const rows = async <Row>(sql: string) => (await pg.query<Row>(sql)).rows;
