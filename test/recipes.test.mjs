@@ -16,9 +16,10 @@ const find = (id) => t.one("SELECT * FROM recipe WHERE recipe_id = $1", [id]);
 
 describe("reading", () => {
 	it("supports pages, single recipes, search and popularity", async () => {
-		const popular = await t.createRecipe(bob, { likes: ["1", "2"] });
+		const popular = await t.createRecipe(bob, { likes: [ann, bob] });
 		const page = await t.api("get", "/recipes?page=1&limit=1");
 		expect(page.body.result).toHaveLength(1);
+		expect(page.body.total_data).toBe((await t.api("get", "/recipes/all")).body.result.length);
 		expect(page.body.total_data).toBeGreaterThan(1);
 		expect((await t.api("get", `/recipe/id/${recipe.recipe_id}`)).body.result[0]).toMatchObject({ title: "Soup", author: "ann" });
 		expect((await t.api("get", "/recipes/find/SOU")).body[0].title).toBe("Soup");

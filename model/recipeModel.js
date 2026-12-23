@@ -1,8 +1,13 @@
 const db = require("../db");
 
+// Likes and saves live in their own tables, but the API returns them as arrays of user ids.
+const userIds = (table) => `ARRAY(SELECT user_id::varchar FROM ${table} WHERE ${table}.recipe_id = recipe.recipe_id ORDER BY created_at, user_id)`;
+const RECIPE_COLUMNS = `recipe.*, ${userIds("recipe_saves")} AS save, ${userIds("recipe_likes")} AS likes`;
+const SELECT_WITH_AUTHOR = `SELECT ${RECIPE_COLUMNS}, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id`;
+
 const getAllData = () => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id ORDER BY recipe_id DESC", (error, result) => {
+		db.query(`${SELECT_WITH_AUTHOR} ORDER BY recipe_id DESC`, (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -12,9 +17,14 @@ const getAllData = () => {
 	});
 };
 
+const countAll = async () => {
+	const { rows } = await db.query("SELECT COUNT(*)::int AS total FROM recipe");
+	return rows[0].total;
+};
+
 const getDataPopular = () => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id ORDER BY CARDINALITY(likes) DESC;", (error, result) => {
+		db.query(`${SELECT_WITH_AUTHOR} ORDER BY (SELECT COUNT(*) FROM recipe_likes WHERE recipe_likes.recipe_id = recipe.recipe_id) DESC, recipe_id DESC`, (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -27,7 +37,7 @@ const getDataPopular = () => {
 const getDataPerPage = (params) => {
 	return new Promise((resolve, reject) => {
 		db.query(
-			"SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id ORDER BY recipe_id ASC LIMIT $2 OFFSET (($1 -1) * $2)",
+			`${SELECT_WITH_AUTHOR} ORDER BY recipe_id ASC LIMIT $2 OFFSET (($1 -1) * $2)`,
 			[params.currentPage, params.limit],
 			(error, result) => {
 				if (error) {
@@ -42,7 +52,7 @@ const getDataPerPage = (params) => {
 
 const getDataPerPageWithoutPage = (id) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id WHERE recipe_id = $1", [id], (error, result) => {
+		db.query(`${SELECT_WITH_AUTHOR} WHERE recipe_id = $1`, [id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -70,7 +80,7 @@ const getDataWithComment = () => {
 const insertDataRecipe = (props) => {
 	return new Promise((resolve, reject) => {
 		db.query(
-			"INSERT INTO recipe (user_id, title, ingredients, recipe_images, video_link ) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+			`INSERT INTO recipe (user_id, title, ingredients, recipe_images, video_link ) VALUES ($1, $2, $3, $4, $5) RETURNING ${RECIPE_COLUMNS}`,
 			[props.user_id, props.title, props.ingredients, props.recipe_images, props.video_link],
 			(error, result) => {
 				if (error) {
@@ -85,7 +95,7 @@ const insertDataRecipe = (props) => {
 
 const getDataByName = (title) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM recipe WHERE LOWER(title) LIKE $1", [title], (error, result) => {
+		db.query(`SELECT ${RECIPE_COLUMNS} FROM recipe WHERE LOWER(title) LIKE $1`, [title], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -97,7 +107,7 @@ const getDataByName = (title) => {
 
 const getDataById = (user_id) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM recipe WHERE recipe_id = $1", [user_id], (error, result) => {
+		db.query(`SELECT ${RECIPE_COLUMNS} FROM recipe WHERE recipe_id = $1`, [user_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -109,7 +119,7 @@ const getDataById = (user_id) => {
 
 const getRecipeTrending = () => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM recipe ORDER BY recipe_id DESC", (error, result) => {
+		db.query(`SELECT ${RECIPE_COLUMNS} FROM recipe ORDER BY recipe_id DESC`, (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -149,7 +159,7 @@ const deleteRecipe = (recipe_id) => {
 
 const getRecipeByUserId = (user_id) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id WHERE recipe.user_id = $1 ORDER BY recipe_id DESC", [user_id], (error, result) => {
+		db.query(`${SELECT_WITH_AUTHOR} WHERE recipe.user_id = $1 ORDER BY recipe_id DESC`, [user_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -160,7 +170,7 @@ const getRecipeByUserId = (user_id) => {
 };
 const getRecipeById = (recipe_id) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM recipe WHERE recipe_id = $1", [recipe_id], (error, result) => {
+		db.query(`SELECT ${RECIPE_COLUMNS} FROM recipe WHERE recipe_id = $1`, [recipe_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -170,18 +180,13 @@ const getRecipeById = (recipe_id) => {
 	});
 };
 
-// Changes one user's entry in a single statement, so simultaneous requests cannot overwrite each other.
-const addSave = (user_id, recipe_id) => {
-	return db.query("UPDATE recipe SET save = array_append(COALESCE(save, '{}'), $1::varchar) WHERE recipe_id = $2 AND NOT ($1::varchar = ANY(COALESCE(save, '{}')))", [String(user_id), recipe_id]);
-};
+const addSave = (user_id, recipe_id) => db.query("INSERT INTO recipe_saves (user_id, recipe_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [user_id, recipe_id]);
 
-const removeSave = (user_id, recipe_id) => {
-	return db.query("UPDATE recipe SET save = array_remove(save, $1::varchar) WHERE recipe_id = $2 AND $1::varchar = ANY(save)", [String(user_id), recipe_id]);
-};
+const removeSave = (user_id, recipe_id) => db.query("DELETE FROM recipe_saves WHERE user_id = $1 AND recipe_id = $2", [user_id, recipe_id]);
 
 const getDataBySave = (user_id) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id WHERE $1 = ANY(save);", [user_id], (error, result) => {
+		db.query(`${SELECT_WITH_AUTHOR} WHERE recipe_id IN (SELECT recipe_id FROM recipe_saves WHERE user_id = $1) ORDER BY recipe_id DESC`, [user_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -191,18 +196,13 @@ const getDataBySave = (user_id) => {
 	});
 };
 
-// Changes one user's entry in a single statement, so simultaneous requests cannot overwrite each other.
-const addLike = (user_id, recipe_id) => {
-	return db.query("UPDATE recipe SET likes = array_append(COALESCE(likes, '{}'), $1::varchar) WHERE recipe_id = $2 AND NOT ($1::varchar = ANY(COALESCE(likes, '{}')))", [String(user_id), recipe_id]);
-};
+const addLike = (user_id, recipe_id) => db.query("INSERT INTO recipe_likes (user_id, recipe_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [user_id, recipe_id]);
 
-const removeLike = (user_id, recipe_id) => {
-	return db.query("UPDATE recipe SET likes = array_remove(likes, $1::varchar) WHERE recipe_id = $2 AND $1::varchar = ANY(likes)", [String(user_id), recipe_id]);
-};
+const removeLike = (user_id, recipe_id) => db.query("DELETE FROM recipe_likes WHERE user_id = $1 AND recipe_id = $2", [user_id, recipe_id]);
 
 const getDataByLiked = (user_id) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT recipe.*, users.name AS author FROM recipe LEFT JOIN users ON recipe.user_id = users.user_id WHERE $1 = ANY(likes) ORDER BY recipe_id DESC;", [user_id], (error, result) => {
+		db.query(`${SELECT_WITH_AUTHOR} WHERE recipe_id IN (SELECT recipe_id FROM recipe_likes WHERE user_id = $1) ORDER BY recipe_id DESC`, [user_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -213,6 +213,7 @@ const getDataByLiked = (user_id) => {
 };
 
 module.exports = {
+	countAll,
 	getAllData,
 	getDataPerPage,
 	insertDataRecipe,

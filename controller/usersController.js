@@ -6,10 +6,10 @@ const getDataUsers = async (req, res) => {
 	try {
 		const currentPage = parseInt(req.query.page) || 1;
 		const limit = parseInt(req.query.limit) || 5;
-		const getData = await model.getAllData();
+		const total_data = await model.countAll();
 		const data = await model.getAllDataPagination({ currentPage, limit });
 		if (data.rowCount > 0) {
-			res.status(200).json({ total_data: getData.rowCount, result: data.rows, page: currentPage, limit });
+			res.status(200).json({ total_data, result: data.rows, page: currentPage, limit });
 		} else {
 			res.status(404).json({ message: "Data users not found" });
 		}

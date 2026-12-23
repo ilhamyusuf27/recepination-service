@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { runner } from "node-pg-migrate";
 import request from "supertest";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -35,6 +36,19 @@ const createDatabase = (pg) => ({
 	},
 });
 
+/** Runs the real migrations. Options are passed to node-pg-migrate, e.g. { direction: "down", count: 1 }. */
+export const migrate = (pg, options = {}) =>
+	runner({
+		// Without values the text may hold several statements, which only exec() accepts.
+		dbClient: { query: async (sql, values) => (values ? pg.query(sql, values) : (await pg.exec(sql)).at(-1)) },
+		dir: path.join(root, "migrations"),
+		migrationsTable: "pgmigrations",
+		direction: "up",
+		noLock: true,
+		log: () => {},
+		...options,
+	});
+
 /** Starts the real app on an in-memory Postgres, with email and Cloudinary faked. */
 export const createTestApp = async () => {
 	Object.assign(process.env, {
@@ -53,7 +67,7 @@ export const createTestApp = async () => {
 	process.chdir(workDir);
 
 	const pg = new PGlite();
-	await pg.exec(fs.readFileSync(path.join(root, "database.sql"), "utf8"));
+	await migrate(pg);
 
 	const mails = [];
 	replaceModule("./db", createDatabase(pg));
@@ -79,8 +93,13 @@ export const createTestApp = async () => {
 		return { ...user, token: tokenFor(user) };
 	};
 
-	const createRecipe = (owner, { likes = [], save = null } = {}) =>
-		one("INSERT INTO recipe (user_id, title, ingredients, likes, save, video_link) VALUES ($1, 'Soup', 'Water', $2, $3, '{video}') RETURNING *", [owner.user_id, likes, save]);
+	/** likes and saves are lists of users. */
+	const createRecipe = async (owner, { likes = [], saves = [] } = {}) => {
+		const recipe = await one("INSERT INTO recipe (user_id, title, ingredients, video_link) VALUES ($1, 'Soup', 'Water', '{video}') RETURNING *", [owner.user_id]);
+		for (const user of likes) await pg.query("INSERT INTO recipe_likes (user_id, recipe_id) VALUES ($1, $2)", [user.user_id, recipe.recipe_id]);
+		for (const user of saves) await pg.query("INSERT INTO recipe_saves (user_id, recipe_id) VALUES ($1, $2)", [user.user_id, recipe.recipe_id]);
+		return recipe;
+	};
 
 	const createComment = (owner, recipe) => one("INSERT INTO comments (recipe_id, user_id, comment) VALUES ($1, $2, 'Nice') RETURNING *", [recipe.recipe_id, owner.user_id]);
 

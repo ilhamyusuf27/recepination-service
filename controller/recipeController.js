@@ -8,10 +8,10 @@ const getAllDataRecipe = async (req, res) => {
 	try {
 		const currentPage = parseInt(req.query.page) || 1;
 		const limit = parseInt(req.query.limit) || 5;
-		const getAllData = await model.getAllData();
+		const total_data = await model.countAll();
 		const getData = await model.getDataPerPage({ currentPage, limit });
 		if (getData.rowCount > 0) {
-			res.status(200).json({ total_data: getAllData.rowCount, result: getData.rows, page: currentPage, limit });
+			res.status(200).json({ total_data, result: getData.rows, page: currentPage, limit });
 		} else {
 			res.status(404).json({ message: "Data recipes not found!!!!" });
 		}

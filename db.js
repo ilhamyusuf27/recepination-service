@@ -1,27 +1,9 @@
-const { Pool, Client } = require("pg");
+const { Pool } = require("pg");
+const config = require("./config/database");
 
+const pool = new Pool(config);
 
-let connection;
+// An idle connection can drop at any time. The pool replaces it, so this must not stop the server.
+pool.on("error", (error) => console.error("Idle database connection failed:", error.message));
 
-if (process.env.ENV_MODE === "prod") {
-	connection = new Client({
-		connectionString: process.env.DATABASE_URL,
-		ssl: {
-			rejectUnauthorized: false,
-		},
-	});
-} else {
-	connection = new Pool({
-		user: process.env.DB_USER,
-		host: process.env.DB_HOST,
-		database: process.env.DB_NAME,
-		password: process.env.DB_PASS,
-		port: process.env.DB_PORT,
-	});
-}
-
-connection.connect((err) => {
-	if (err) throw err;
-	console.log("connected");
-});
-module.exports = connection;
+module.exports = pool;

@@ -4,16 +4,9 @@ const db = require("../db");
 const PUBLIC_COLUMNS = "user_id, name, photo_profil";
 const OWN_COLUMNS = "user_id, name, phone_number, email, photo_profil, isverified, role";
 
-const getAllData = () => {
-	return new Promise((resolve, reject) => {
-		db.query(`SELECT ${PUBLIC_COLUMNS} FROM users`, (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const countAll = async () => {
+	const { rows } = await db.query("SELECT COUNT(*)::int AS total FROM users");
+	return rows[0].total;
 };
 
 const getAllDataPagination = (params) => {
@@ -140,4 +133,4 @@ const verifiedEmail = (data) => {
 	});
 };
 
-module.exports = { getAllData, getDataById, getPublicDataById, isAdmin, getDataByEmail, insertDataUser, updateDataUser, deleteDataUser, getAllDataPagination, updateImageUser, findToken, verifiedEmail };
+module.exports = { countAll, getDataById, getPublicDataById, isAdmin, getDataByEmail, insertDataUser, updateDataUser, deleteDataUser, getAllDataPagination, updateImageUser, findToken, verifiedEmail };

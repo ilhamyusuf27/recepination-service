@@ -38,7 +38,7 @@ const insertDataComment = (props) => {
 
 const updateComment = (comment, comment_id) => {
 	return new Promise((resolve, reject) => {
-		db.query("UPDATE comments SET comment = $1 WHERE comment_id = $2", [comment, comment_id], (error, result) => {
+		db.query("UPDATE comments SET comment = $1, updated_at = now() WHERE comment_id = $2", [comment, comment_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -63,7 +63,7 @@ const deleteComment = (comment_id) => {
 const getCommentByRecipeId = (recipe_id) => {
 	return new Promise((resolve, reject) => {
 		db.query(
-			`SELECT comments.*, users.name AS author, users.photo_profil AS avatar FROM comments LEFT JOIN users ON comments.user_id = users.user_id WHERE comments.recipe_id = $1 ORDER BY updated_at DESC`,
+			`SELECT comments.*, users.name AS author, users.photo_profil AS avatar FROM comments LEFT JOIN users ON comments.user_id = users.user_id WHERE comments.recipe_id = $1 ORDER BY created_at DESC, comment_id DESC`,
 			[recipe_id],
 			(error, result) => {
 				if (error) {

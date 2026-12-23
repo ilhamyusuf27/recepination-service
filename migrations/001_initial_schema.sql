@@ -1,3 +1,5 @@
+-- Up Migration
+-- The original 2022 schema. IF NOT EXISTS lets a database from before migrations adopt them safely.
 CREATE SEQUENCE IF NOT EXISTS public.users_user_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.recipe_recipe_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.comments_comment_id_seq;
@@ -53,11 +55,6 @@ CREATE TABLE IF NOT EXISTS public.comments
         ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS public.refresh_tokens
-(
-    token_hash character(64) PRIMARY KEY,
-    user_id integer NOT NULL REFERENCES public.users (user_id) ON DELETE CASCADE,
-    expires_at timestamp with time zone NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS refresh_tokens_user_id_idx ON public.refresh_tokens (user_id);
+-- Down Migration
+DROP TABLE public.comments, public.recipe, public.users;
+DROP SEQUENCE public.comments_comment_id_seq, public.recipe_recipe_id_seq, public.users_user_id_seq;

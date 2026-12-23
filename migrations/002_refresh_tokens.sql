@@ -1,4 +1,4 @@
--- Run once against an existing database before deploying.
+-- Up Migration
 CREATE TABLE IF NOT EXISTS public.refresh_tokens
 (
     token_hash character(64) PRIMARY KEY,
@@ -7,3 +7,6 @@ CREATE TABLE IF NOT EXISTS public.refresh_tokens
 );
 
 CREATE INDEX IF NOT EXISTS refresh_tokens_user_id_idx ON public.refresh_tokens (user_id);
+
+-- Down Migration
+DROP TABLE public.refresh_tokens;

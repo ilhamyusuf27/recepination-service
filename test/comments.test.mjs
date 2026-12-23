@@ -29,7 +29,9 @@ it("lets only the author or an admin edit", async () => {
 	expect((await edit(bob, "Hacked")).status).toBe(403);
 	expect((await find()).comment).toBe("Nice");
 	expect((await edit(ann, "Better")).status).toBe(200);
-	expect((await find()).comment).toBe("Better");
+	const edited = await find();
+	expect(edited.comment).toBe("Better");
+	expect(edited.updated_at.getTime()).toBeGreaterThan(edited.created_at.getTime());
 	expect((await edit(admin, "Moderated")).status).toBe(200);
 });
 it("lets only the author or an admin delete", async () => {

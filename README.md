@@ -113,6 +113,8 @@ npm install
 
 - Make a new database
 - <a href="#setup-env-example">Setup .env</a>
+- Type `npm run migrate` to create or update the tables
+- Type `npm run seed` to add sample data (optional, development only)
 - Type ` npm run dev` To Start Development
 - Type ` npm run start` To Start Production
 
@@ -124,11 +126,14 @@ Create .env file in your root project folder.
 
 ```env
 # app
-PORT_LOCAL=
+PORT=
 ENV_MODE=
-DB_URI=
+BASE_URL=
+CORS_ORIGIN=
+TRUST_PROXY=
 
-# database
+# database (DATABASE_URL, or the separate values)
+DATABASE_URL=
 DB_USER=
 DB_HOST=
 DB_NAME=
