@@ -1,21 +1,16 @@
 {
   "dependencies": {
-    "bcrypt": "^5.0.1",
-    "body-parse": "^0.1.0",
-    "body-parser": "^1.20.0",
-    "cloudinary": "^1.30.0",
-    "cors": "^2.8.5",
-    "crypto-js": "^4.1.1",
-    "dotenv": "^16.0.1",
-    "express": "^4.18.1",
+    "bcrypt": "^6.0.0",
+    "cloudinary": "^2.12.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
-    "helmet": "^5.1.0",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "multer": "^1.4.5-lts.1",
-    "nodemailer": "^6.7.8",
-    "nodemon": "^2.0.18",
-    "pg": "^8.7.3",
-    "standard": "^17.0.0"
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.11",
+    "pg": "^8.23.1"
   },
   "name": "rest-api-cafe-bunga",
   "description": "Tugas REST API",
@@ -39,7 +34,13 @@
   "homepage": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga#readme",
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

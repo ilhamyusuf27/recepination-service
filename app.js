@@ -1,5 +1,4 @@
 const express = require("express");
-const bodyParser = require("body-parser");
 const helmet = require("helmet");
 const cors = require("cors");
 
@@ -17,8 +16,8 @@ app.set("trust proxy", Number(process.env.TRUST_PROXY) || 0);
 
 app.use(helmet({ crossOriginResourcePolicy: false }));
 
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 const corsOptions = {
 	origin: (process.env.CORS_ORIGIN || "http://localhost:3000,https://recipenation.vercel.app").split(",").map((origin) => origin.trim().replace(/\/+$/, "")),
@@ -34,7 +33,7 @@ app.use("/", comments);
 app.use("/", save);
 app.use("/", like);
 
-app.use("*", (req, res) => {
+app.use((req, res) => {
 	res.status(404).json({ message: "Route not found" });
 });
 
