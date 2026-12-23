@@ -1,79 +1,36 @@
 const db = require("../db");
 
-const getAllData = () => {
-	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM comments ORDER BY comment_id", (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const getAll = async () => {
+	const { rows } = await db.query("SELECT * FROM comments ORDER BY comment_id");
+	return rows;
 };
 
-const getCommentById = (comment_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM comments WHERE comment_id = $1", [comment_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const getById = async (comment_id) => {
+	const { rows } = await db.query("SELECT * FROM comments WHERE comment_id = $1", [comment_id]);
+	return rows[0];
 };
 
-const insertDataComment = (props) => {
-	return new Promise((resolve, reject) => {
-		db.query("INSERT INTO comments (recipe_id, user_id, comment) VALUES ($1,$2,$3)", [props.recipe_id, props.user_id, props.comment], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const getByRecipeId = async (recipe_id) => {
+	const { rows } = await db.query(
+		`SELECT comments.*, users.name AS author, users.photo_profil AS avatar
+		FROM comments LEFT JOIN users ON comments.user_id = users.user_id
+		WHERE comments.recipe_id = $1
+		ORDER BY created_at DESC, comment_id DESC`,
+		[recipe_id]
+	);
+	return rows;
 };
 
-const updateComment = (comment, comment_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("UPDATE comments SET comment = $1, updated_at = now() WHERE comment_id = $2", [comment, comment_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const insert = async ({ recipe_id, user_id, comment }) => {
+	await db.query("INSERT INTO comments (recipe_id, user_id, comment) VALUES ($1, $2, $3)", [recipe_id, user_id, comment]);
 };
 
-const deleteComment = (comment_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("DELETE FROM comments WHERE comment_id = $1", [comment_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const update = async (comment_id, comment) => {
+	await db.query("UPDATE comments SET comment = $1, updated_at = now() WHERE comment_id = $2", [comment, comment_id]);
 };
 
-const getCommentByRecipeId = (recipe_id) => {
-	return new Promise((resolve, reject) => {
-		db.query(
-			`SELECT comments.*, users.name AS author, users.photo_profil AS avatar FROM comments LEFT JOIN users ON comments.user_id = users.user_id WHERE comments.recipe_id = $1 ORDER BY created_at DESC, comment_id DESC`,
-			[recipe_id],
-			(error, result) => {
-				if (error) {
-					reject(error);
-				} else {
-					resolve(result);
-				}
-			}
-		);
-	});
+const remove = async (comment_id) => {
+	await db.query("DELETE FROM comments WHERE comment_id = $1", [comment_id]);
 };
 
-module.exports = { getAllData, insertDataComment, getCommentById, getCommentByRecipeId, deleteComment, updateComment };
+module.exports = { getAll, getById, getByRecipeId, insert, update, remove };

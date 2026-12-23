@@ -45,6 +45,13 @@ describe("login", () => {
 		expect(res.status).toBe(401);
 		expect(res.body.message).toMatch(/verified/);
 	});
+	it("upgrades password hashes made with another cost", async () => {
+		const cid = await t.createUser("cid");
+		expect((await login(cid.email)).status).toBe(200);
+		const { password } = await t.one("SELECT password FROM users WHERE user_id = $1", [cid.user_id]);
+		expect(password).toMatch(/^\$2b\$12\$/);
+		expect((await login(cid.email)).status).toBe(200);
+	});
 	it("does not crash without a body", async () => {
 		expect((await t.api("post", "/login")).status).toBe(400);
 	});
@@ -105,9 +112,15 @@ describe("registration", () => {
 		expect((await t.api("get", link)).status).toBe(400);
 	});
 	it("rejects a used email, a short password and a mismatch", async () => {
-		expect((await register({ email: ann.email })).status).toBe(401);
-		expect((await register({ password: "short", rePassword: "short" })).status).toBe(401);
-		expect((await register({ rePassword: "different1" })).status).toBe(401);
+		expect((await register({ email: ann.email })).status).toBe(409);
+		expect((await register({ password: "short", rePassword: "short" })).status).toBe(400);
+		expect((await register({ rePassword: "different1" })).body.message).toMatch(/must be the same/);
+	});
+	it("rejects an invalid email, blank fields and passwords bcrypt would cut off", async () => {
+		const res = await register({ name: "  ", email: "not-an-email" });
+		expect(res.status).toBe(400);
+		expect(res.body.errors.map((error) => error.field)).toEqual(["name", "email"]);
+		expect((await register({ password: "a".repeat(73), rePassword: "a".repeat(73) })).status).toBe(400);
 	});
 	it("rejects verification without a token", async () => {
 		expect((await t.api("get", "/user/verify-email")).status).toBe(400);

@@ -1,146 +1,97 @@
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
-const userModel = require("../model/usersModel");
-const refreshTokenModel = require("../model/refreshTokenModel");
+const env = require("../config/env");
+const logger = require("../config/logger");
 const { getBearerToken } = require("../middleware/authenticate");
-
 const sendMail = require("../middleware/nodeMailer");
+const refreshTokenModel = require("../model/refreshTokenModel");
+const userModel = require("../model/usersModel");
+const HttpError = require("../utils/HttpError");
 
+const BCRYPT_COST = 12;
 // Compared against when the email is unknown, so both cases take the same time.
-const DUMMY_HASH = "$2b$15$wRa0fmI/BuseXMUOmiBRNusS5zzwyHF2I4zXZ9yEoud/TyJaEAtsG";
+const DUMMY_HASH = "$2b$12$WOvmitDiW3UXXzZpCDwb/.nPmjLZtXNspcd7UbSedinNPS3hmGqFu";
+const UNIQUE_VIOLATION = "23505";
 
-const signAccessToken = ({ user_id, name, email }) => jwt.sign({ user_id, name, email_user: email }, process.env.SECRET_KEY, { expiresIn: "30m" });
+const signAccessToken = ({ user_id, name, email }) => jwt.sign({ user_id, name, email_user: email }, env.SECRET_KEY, { expiresIn: "30m" });
 
 const login = async (req, res) => {
-	try {
-		const { email, password } = req.body;
-		const getDataByEmail = await userModel.getDataByEmail(email);
-		const user = getDataByEmail.rows[0];
+	const { email, password } = req.valid.body;
+	const user = await userModel.getByEmail(email);
 
-		const checkPassword = await bcrypt.compare(password, user?.password || DUMMY_HASH);
-		if (!user || !checkPassword) {
-			return res.status(401).json({ message: "Wrong email or password!" });
-		}
-
-		if (!user.isverified) {
-			return res.status(401).json({ message: "Please verified your email first!" });
-		}
-
-		const refresh_token = await refreshTokenModel.createToken(user.user_id);
-		res.status(200).json({
-			message: "Login successfully",
-			token: signAccessToken(user),
-			refresh_token,
-			data: {
-				user_id: user.user_id,
-				name: user.name,
-				email_user: user.email,
-				photo_profil: user.photo_profil,
-			},
-		});
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
+	const passwordMatches = await bcrypt.compare(password, user?.password || DUMMY_HASH);
+	if (!user || !passwordMatches) {
+		throw new HttpError(401, "Wrong email or password!");
 	}
+	if (!user.isverified) {
+		throw new HttpError(401, "Please verified your email first!");
+	}
+
+	// Older accounts were hashed at another cost.
+	if (bcrypt.getRounds(user.password) !== BCRYPT_COST) {
+		await userModel.updatePassword(user.user_id, await bcrypt.hash(password, BCRYPT_COST));
+	}
+
+	res.json({
+		message: "Login successfully",
+		token: signAccessToken(user),
+		refresh_token: await refreshTokenModel.createToken(user.user_id),
+		data: {
+			user_id: user.user_id,
+			name: user.name,
+			email_user: user.email,
+			photo_profil: user.photo_profil,
+		},
+	});
 };
 
 const insertNewUser = async (req, res) => {
+	const { name, phone_number, email, password } = req.valid.body;
+	const email_token = crypto.randomBytes(65).toString("hex");
+	const hash = await bcrypt.hash(password, BCRYPT_COST);
+
+	let user;
 	try {
-		const { name, phone_number, email, password, rePassword } = req.body;
-		const passwordValidation = password === rePassword;
-		if (password.length < 8) {
-			res.status(401).json({ message: "Password length must be more than 8 character" });
-		} else {
-			if (passwordValidation) {
-				const salt = bcrypt.genSaltSync(15);
-				const hash = bcrypt.hashSync(password, salt);
-				const email_token = crypto.randomBytes(65).toString("hex");
-
-				const dataUser = {
-					...req.body,
-					email_token,
-				};
-
-				const data = await userModel.insertDataUser({ name: name.trim(), phone_number: phone_number.trim(), email: email.trim(), password: hash, email_token });
-
-				if (!data.rowCount) {
-					return res.status(400).json({ message: "Failed create new account!" });
-				}
-
-				sendMail(dataUser)
-					.then(() => {
-						console.log("Verification email is sent to your email!!!");
-					})
-					.catch((err) => console.log(err));
-
-				res.status(200).json({
-					message: "Data added successfully. Verification email is sent to your email!!!",
-					result: data.rows[0],
-				});
-			} else {
-				res.status(401).json({ message: "Password and confirm password must be the same" });
-			}
-		}
+		user = await userModel.insert({ name, phone_number, email, password: hash, email_token });
 	} catch (error) {
-		if (error.code === "23505") {
-			res.status(401).json({ message: "Email already exist" });
-		} else {
-			res.status(400).json({ message: "Program Error!!!" });
+		if (error.code === UNIQUE_VIOLATION) {
+			throw new HttpError(409, "Email already exist");
 		}
+		throw error;
 	}
+
+	// Not awaited: a slow mail server should not delay the response.
+	sendMail({ name, email, email_token }).catch((error) => logger.error({ err: error, user_id: user.user_id }, "Verification email failed"));
+
+	res.json({
+		message: "Data added successfully. Verification email is sent to your email!!!",
+		result: user,
+	});
 };
 
 const verifiedEmail = async (req, res) => {
-	try {
-		const { token } = req.query;
-		const getData = await userModel.findToken(token);
-
-		if (!getData.rowCount) {
-			return res.status(400).json({ message: "Token is invalid" });
-		}
-
-		const { user_id } = getData.rows[0];
-
-		const data = { token: null, isverified: true, user_id };
-
-		const updateData = await userModel.verifiedEmail(data);
-		res.status(200).json({ message: "Email has been successfully verified!", result: updateData?.rows[0] });
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
+	const user = await userModel.verifyEmail(req.valid.query.token);
+	if (!user) {
+		throw new HttpError(400, "Token is invalid");
 	}
+	res.json({ message: "Email has been successfully verified!", result: user });
 };
 
 // Expects the refresh token from login as the bearer token, and replaces it with a new one.
 const refreshToken = async (req, res) => {
-	try {
-		const token = getBearerToken(req);
-		if (!token) {
-			return res.status(401).json({ message: "Please input token first" });
-		}
-		const consumed = await refreshTokenModel.consumeToken(token);
-		if (!consumed.rowCount) {
-			return res.status(401).json({ message: "Refresh token is invalid or expired" });
-		}
-		const { user_id } = consumed.rows[0];
-		const getData = await userModel.getDataById(user_id);
-		const refresh_token = await refreshTokenModel.createToken(user_id);
-		res.set("Cache-Control", "no-store");
-		res.status(200).json({ token: signAccessToken(getData.rows[0]), refresh_token });
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!" });
+	const user_id = await refreshTokenModel.consumeToken(getBearerToken(req));
+	if (!user_id) {
+		throw new HttpError(401, "Refresh token is invalid or expired");
 	}
+	const user = await userModel.getById(user_id);
+	res.set("Cache-Control", "no-store");
+	res.json({ token: signAccessToken(user), refresh_token: await refreshTokenModel.createToken(user_id) });
 };
 
 const logout = async (req, res) => {
-	try {
-		const token = getBearerToken(req);
-		if (token) {
-			await refreshTokenModel.consumeToken(token);
-		}
-		res.status(200).json({ message: "Logout successfully" });
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!" });
-	}
+	await refreshTokenModel.consumeToken(getBearerToken(req));
+	res.json({ message: "Logout successfully" });
 };
 
 module.exports = { login, insertNewUser, verifiedEmail, refreshToken, logout };

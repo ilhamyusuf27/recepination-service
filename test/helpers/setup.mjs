@@ -19,20 +19,11 @@ const replaceModule = (id, exports) => {
 	require.cache[filename] = { id: filename, filename, loaded: true, exports };
 };
 
-// Same interface as pg: works with a callback or as a promise.
+// Same interface as a pg pool.
 const createDatabase = (pg) => ({
-	query(sql, params, callback) {
-		if (typeof params === "function") {
-			callback = params;
-			params = [];
-		}
-		const values = (params || []).map((value) => (value === undefined ? null : value));
-		const result = pg.query(sql, values).then((res) => ({
-			rows: res.rows,
-			rowCount: /^\s*select/i.test(sql) ? res.rows.length : res.affectedRows,
-		}));
-		if (!callback) return result;
-		result.then((res) => callback(null, res), callback);
+	async query(sql, params = []) {
+		const res = await pg.query(sql, params.map((value) => value ?? null));
+		return { rows: res.rows, rowCount: /^\s*select/i.test(sql) ? res.rows.length : res.affectedRows };
 	},
 });
 
@@ -58,6 +49,7 @@ export const createTestApp = async () => {
 		BASE_URL: "https://api.example",
 		CORS_ORIGIN: "http://localhost:3000,https://recipenation.vercel.app",
 		TRUST_PROXY: "0",
+		LOG_LEVEL: "silent",
 	});
 
 	// Uploads are written relative to the working directory; keep them out of the repo.
@@ -70,9 +62,11 @@ export const createTestApp = async () => {
 	await migrate(pg);
 
 	const mails = [];
-	replaceModule("./db", createDatabase(pg));
+	const db = createDatabase(pg);
+	const cloudinary = { uploader: { upload: async () => ({ secure_url: UPLOADED_URL }) } };
+	replaceModule("./db", db);
 	replaceModule("nodemailer", { createTransport: (options) => ({ sendMail: async (mail) => mails.push({ options, mail }) }) });
-	replaceModule("./middleware/cloudinary", { uploader: { upload: async () => ({ secure_url: UPLOADED_URL }) } });
+	replaceModule("./middleware/cloudinary", cloudinary);
 
 	const app = require("./app");
 	const jwt = require("jsonwebtoken");
@@ -110,5 +104,5 @@ export const createTestApp = async () => {
 		return token ? req.set("Authorization", `Bearer ${token}`) : req;
 	};
 
-	return { api, one, mails, tokenFor, createUser, createRecipe, createComment };
+	return { api, one, db, cloudinary, mails, tokenFor, createUser, createRecipe, createComment };
 };

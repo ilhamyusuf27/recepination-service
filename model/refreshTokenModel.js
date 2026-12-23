@@ -13,9 +13,10 @@ const createToken = async (user_id) => {
 	return token;
 };
 
-// Deletes the token as it is read, so each one works only once.
-const consumeToken = (token) => {
-	return db.query("DELETE FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now() RETURNING user_id", [hashToken(token)]);
+/** Returns the token's user id, or undefined if invalid. Deletes the token as it is read, so each one works only once. */
+const consumeToken = async (token) => {
+	const { rows } = await db.query("DELETE FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now() RETURNING user_id", [hashToken(token)]);
+	return rows[0]?.user_id;
 };
 
 module.exports = { createToken, consumeToken };

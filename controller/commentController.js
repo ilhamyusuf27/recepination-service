@@ -1,94 +1,49 @@
+const { assertCanModify } = require("../middleware/authenticate");
 const model = require("../model/commentModel");
-const userModel = require("../model/usersModel");
+const HttpError = require("../utils/HttpError");
 
-const canModify = async (user, comment) => comment.user_id === user.user_id || (await userModel.isAdmin(user.user_id));
+const findComment = async (comment_id) => {
+	const comment = await model.getById(comment_id);
+	if (!comment) {
+		throw new HttpError(404, "Comment not found");
+	}
+	return comment;
+};
 
 const showAllComment = async (req, res) => {
-	try {
-		const getData = await model.getAllData();
-		if (getData.rowCount > 0) {
-			res.status(200).json({ data: getData.rows });
-		} else {
-			res.status(404).json({ message: "Data not found" });
-		}
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
+	const data = await model.getAll();
+	if (!data.length) {
+		throw new HttpError(404, "Data not found");
 	}
-};
-
-const insertComment = async (req, res) => {
-	try {
-		const { comment } = req.body;
-		const { user_id } = req.user;
-		const recipe_id = req.params.id;
-		const insertData = await model.insertDataComment({ recipe_id, comment, user_id });
-		if (insertData) {
-			const getData = await model.getCommentByRecipeId(recipe_id);
-			res.status(200).json({ message: "Comment added successfully", result: getData.rows });
-		} else {
-			res.status(400).json({ message: "Comment failed" });
-		}
-	} catch (error) {
-		res.status(400).send("Program error!!!");
-	}
-};
-
-const updateComment = async (req, res) => {
-	try {
-		const { comment_id, comment } = req.body;
-		const checkData = await model.getCommentById(comment_id);
-		if (checkData.rowCount > 0) {
-			if (!(await canModify(req.user, checkData.rows[0]))) {
-				return res.status(403).json({ message: "You are prohibited from editing this comment." });
-			}
-			let inputComment = comment || checkData.rows[0]?.comment;
-			const updateData = await model.updateComment(inputComment, comment_id);
-			if (updateData) {
-				res.status(200).json({ message: "Comment has been change successfully" });
-			} else {
-				res.status(400).json({ message: "Comment failed to change" });
-			}
-		} else {
-			res.status(404).json({ message: "Comment not found" });
-		}
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
-	}
-};
-
-const deleteComment = async (req, res) => {
-	try {
-		const { comment_id } = req.body;
-		const getData = await model.getCommentById(comment_id);
-		if (getData.rowCount > 0) {
-			if (!(await canModify(req.user, getData.rows[0]))) {
-				return res.status(403).json({ message: "You are prohibited from deleting this comment." });
-			}
-			await model.deleteComment(comment_id);
-			res.status(200).json({ message: `Comment deleted successfully` });
-		} else {
-			res.status(400).json({ message: "Comment failed to delete" });
-		}
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
-	}
+	res.json({ data });
 };
 
 const getDataByRecipeId = async (req, res) => {
-	try {
-		const { id } = req.params;
-		const getData = await model.getCommentByRecipeId(id);
-		if (getData.rowCount > 0) {
-			res.status(200).json({
-				totalData: getData.rowCount,
-				result: getData.rows,
-			});
-		} else {
-			res.status(404).json({ message: "Comment not found" });
-		}
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
+	const result = await model.getByRecipeId(req.valid.params.id);
+	if (!result.length) {
+		throw new HttpError(404, "Comment not found");
 	}
+	res.json({ totalData: result.length, result });
+};
+
+const insertComment = async (req, res) => {
+	const recipe_id = req.valid.params.id;
+	await model.insert({ recipe_id, user_id: req.user.user_id, comment: req.valid.body.comment });
+	res.json({ message: "Comment added successfully", result: await model.getByRecipeId(recipe_id) });
+};
+
+const updateComment = async (req, res) => {
+	const { comment_id, comment } = req.valid.body;
+	await assertCanModify(req.user, await findComment(comment_id), "You are prohibited from editing this comment.");
+	await model.update(comment_id, comment);
+	res.json({ message: "Comment has been change successfully" });
+};
+
+const deleteComment = async (req, res) => {
+	const { comment_id } = req.valid.body;
+	await assertCanModify(req.user, await findComment(comment_id), "You are prohibited from deleting this comment.");
+	await model.remove(comment_id);
+	res.json({ message: `Comment deleted successfully` });
 };
 
 module.exports = { showAllComment, insertComment, updateComment, deleteComment, getDataByRecipeId };

@@ -22,6 +22,11 @@ it("adds a comment as the caller", async () => {
 	expect(res.status).toBe(200);
 	expect(res.body.result.find((row) => row.comment === "Yum")).toMatchObject({ user_id: bob.user_id, author: "bob" });
 });
+it("rejects blank comments and unknown recipes", async () => {
+	const add = (id, text) => t.api("post", `/recipe/comments/${id}`, bob).send({ comment: text });
+	expect((await add(recipe.recipe_id, "  ")).status).toBe(400);
+	expect((await add(999, "Yum")).status).toBe(404);
+});
 it("lists the comments of a recipe", async () => {
 	expect((await t.api("get", `/get-comment/${recipe.recipe_id}`)).body).toMatchObject({ totalData: 1, result: [{ author: "ann" }] });
 });

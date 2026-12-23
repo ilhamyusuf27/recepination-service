@@ -1,20 +1,29 @@
-// Must run before anything that reads process.env.
 require("dotenv").config({ quiet: true });
-const app = require("./app");
-const db = require("./db");
-
-const port = process.env.PORT || 8000;
 
 const start = async () => {
+	// Loaded here because they read process.env, and so that invalid settings are reported below.
+	const env = require("./config/env");
+	const logger = require("./config/logger");
+	const db = require("./db");
+	const app = require("./app");
+
 	// Fail at startup rather than on the first request.
-	await db.query("SELECT 1");
-	console.log("connected");
-	app.listen(port, () => {
-		console.log("App is running...");
+	try {
+		await db.query("SELECT 1");
+	} catch (error) {
+		throw new Error(`Could not connect to the database: ${error.message || error.code}`, { cause: error });
+	}
+
+	app.listen(env.PORT, (error) => {
+		if (error) {
+			logger.fatal({ err: error }, "Could not start the server");
+			process.exit(1);
+		}
+		logger.info(`App is running on port ${env.PORT}`);
 	});
 };
 
 start().catch((error) => {
-	console.error("Could not connect to the database:", error.message || error.code);
+	console.error(error.message);
 	process.exit(1);
 });

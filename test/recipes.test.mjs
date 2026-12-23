@@ -26,6 +26,14 @@ describe("reading", () => {
 		expect((await t.api("get", "/recipes/popular")).body.result[0].recipe_id).toBe(popular.recipe_id);
 		expect((await t.api("post", "/recipe/id").send({ user_id: bob.user_id })).body.result).toHaveLength(1);
 	});
+	it("searches for % and _ literally", async () => {
+		expect((await t.api("get", "/recipes/find/%25")).status).toBe(404);
+	});
+	it("rejects invalid pages", async () => {
+		for (const query of ["page=0", "limit=-1", "limit=1000", "page=abc"]) {
+			expect((await t.api("get", `/recipes?${query}`)).status).toBe(400);
+		}
+	});
 	it("handles unknown and invalid ids", async () => {
 		expect((await t.api("get", "/recipe/id/999")).status).toBe(404);
 		expect((await t.api("get", "/recipe/id/abc")).status).toBe(400);
@@ -40,6 +48,21 @@ describe("adding", () => {
 			.attach("recipe_images", Buffer.from("x"), "egg.png");
 		expect(res.status).toBe(200);
 		expect(res.body.result).toMatchObject({ user_id: bob.user_id, recipe_images: UPLOADED_URL, video_link: ["a", "b"] });
+	});
+});
+
+describe("adding with invalid data", () => {
+	const add = (data) => t.api("post", "/recipes/add", bob).send({ title: "Egg", ingredients: "Egg", ...data });
+
+	it("is refused", async () => {
+		expect((await add({ title: "" })).body.message).toBe("Title is required");
+		expect((await add({ title: "a".repeat(151) })).status).toBe(400);
+		expect((await add({ ingredients: "a".repeat(256) })).status).toBe(400);
+	});
+	it("accepts empty video fields, as sent by the frontend form", async () => {
+		expect((await add({ video_link: "{}" })).body.result.video_link).toEqual([]);
+		expect((await add({ video_link: "{a,,b}" })).body.result.video_link).toEqual(["a", "b"]);
+		expect((await add({})).status).toBe(200);
 	});
 });
 

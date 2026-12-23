@@ -23,7 +23,8 @@ describe("public profiles", () => {
 	});
 	it("handle unknown and invalid ids", async () => {
 		expect((await t.api("get", "/users/999")).status).toBe(404);
-		expect((await t.api("get", "/users/abc")).status).toBe(406);
+		expect((await t.api("get", "/users/abc")).status).toBe(400);
+		expect((await t.api("get", "/users/99999999999")).status).toBe(400);
 	});
 });
 
@@ -33,6 +34,13 @@ describe("profile updates", () => {
 		expect(res.status).toBe(200);
 		expect((await find(ann)).name).toBe("ann");
 		expect(await find(bob)).toMatchObject({ name: "bobby", email: bob.email });
+	});
+	it("ignore blank fields and reject invalid or used emails", async () => {
+		const update = (data) => t.api("patch", "/users/update", ann).send(data);
+		expect((await update({ name: "", phone_number: " " })).status).toBe(200);
+		expect(await find(ann)).toMatchObject({ name: "ann", phone_number: "0812" });
+		expect((await update({ email: "nope" })).status).toBe(400);
+		expect((await update({ email: bob.email })).status).toBe(409);
 	});
 	it("store the uploaded photo's Cloudinary URL", async () => {
 		const res = await t.api("patch", "/users/upload", bob).attach("photo_profil", png, "me.png");
