@@ -37,7 +37,7 @@ const seed = async (client: PoolClient) => {
 
 	await client.query("INSERT INTO recipe_likes (user_id, recipe_id) VALUES ($1, $4), ($2, $4), ($3, $4), ($2, $5)", [admin, ani, budi, nasiGoreng, bulgogi]);
 	await client.query("INSERT INTO recipe_saves (user_id, recipe_id) VALUES ($1, $2)", [budi, nasiGoreng]);
-	await client.query("INSERT INTO comments (user_id, recipe_id, comment) VALUES ($1, $2, 'Enak sekali!')", [budi, nasiGoreng]);
+	await client.query("INSERT INTO comments (user_id, recipe_id, comment) VALUES ($1, $2, 'So delicious!')", [budi, nasiGoreng]);
 };
 
 const main = async () => {

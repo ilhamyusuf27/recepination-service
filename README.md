@@ -1,214 +1,243 @@
-# Recipenation-BackEnd
-
-<div id="top"></div>
-
-<!-- PROJECT LOGO -->
-<br />
 <div align="center">
-  <a href="">
-    <img src="https://res.cloudinary.com/dbi5h4hdg/image/upload/v1661404167/porto/Recipenation/logo_qrorgc.svg" alt="Logo" width="150px">
-  </a>
 
-  <h3 align="center">Recipenation BackEnd</h3>
+<img src="https://res.cloudinary.com/dbi5h4hdg/image/upload/v1661404167/porto/Recipenation/logo_qrorgc.svg" alt="Recipenation logo" width="140">
 
-  <p align="center">
-    Create a Node.js app for building Recipenation RESTful APIs using Express.
-    <br />
-    <a href="#table-of-contents"><strong>Explore the docs »</strong></a>
-    <br />
-    <br />
-    <a href="https://recipenation-app.herokuapp.com">View Web Service</a>
-    ·
-    <a href="https://github.com/ilhamyusuf27/rest-api-cafe-bunga/issues">Report Bug</a>
-    ·
-    <a href="https://github.com/ilhamyusuf27/rest-api-cafe-bunga/issues">Request Feature</a>
-  </p>
+# Recipenation API
+
+**A REST API for sharing recipes: post your own, then like, save and comment on others.**
+
+![Node.js](https://img.shields.io/badge/Node.js-24.3+-5FA04E?logo=nodedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Vitest](https://img.shields.io/badge/Tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)
+
+[Quick start](#quick-start) · [API](#api) · [Configuration](#configuration) · [What I improved](#what-i-improved) · [Frontend repo](https://github.com/ilhamyusuf27/recipenation-next-js)
 
 </div>
 
-<!-- TABLE OF CONTENTS -->
+## Features
 
-## Table of Contents
+- **Accounts:** registration with email verification, login, and profile photos
+- **Sessions:** 30-minute access tokens with single-use refresh tokens that can be revoked
+- **Recipes:** create, edit, delete and search, with image uploads to Cloudinary
+- **Community:** likes, saves and comments
+- **Permissions:** only the owner or an admin can change a recipe or comment
+- **Safety:** validated input, rate-limited login and registration, and logs without tokens
 
-<details>
-  <summary>Table of Contents</summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About The Project</a>
-      <ul>
-        <li><a href="#built-with">Built With</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#requirements">Requirements</a></li>
-        <li><a href="#installation">Installation</a></li>
-        <li><a href="#setup-env-example">Setup .env example</a></li>
-      </ul>
-    </li>
-    <li><a href="#rest-api">REST API</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#related-project">Related Project</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#our-team">Contact</a></li>
-    <li><a href="#license">License</a></li>
-  </ol>
-</details>
+## Tech stack
 
-<!-- ABOUT THE PROJECT -->
+| Area | Tools |
+|---|---|
+| Runtime | Node.js, running TypeScript directly without a build step |
+| API | Express 5, Zod, Helmet, Multer |
+| Data | PostgreSQL with plain SQL (`pg`), `node-pg-migrate` |
+| Accounts | JSON Web Tokens, bcrypt, Nodemailer |
+| Quality | Vitest, Supertest, PGlite, ESLint, Pino |
 
-## About The Project
+## Quick start
 
-Create a Node.js app for building MyCareer RESTful APIs using Express.
+You need [Node.js](https://nodejs.org) 24.3 or newer, and Docker or Podman for the database.
 
-### Built With
+**1. Get the code**
 
-This app was built with some technologies below:
-
-- [Node.js](https://nodejs.org/en/)
-- [Express.js](https://expressjs.com/)
-- [JSON Web Tokens](https://jwt.io/)
-- [PostgreSQL](https://www.postgresql.org/)
-- and other
-
-<p align="right">(<a href="#top">back to top</a>)</p>
-
-<!-- GETTING STARTED -->
-
-## Getting Started
-
-### Prerequisites
-
-This is an example of how to list things you need to use the software and how to install them.
-
-- [Node.js](https://nodejs.org/en/download/)
-
-### Requirements
-
-- [Node.js](https://nodejs.org/en/)
-- [Postman](https://www.getpostman.com/) for testing
-- [Database](https://www.postgresql.org/)
-
-### Installation
-
-- Clone the Repo
-
-```
+```bash
 git clone https://github.com/ilhamyusuf27/rest-api-cafe-bunga.git
-```
-
-- Go To Folder Repo
-
-```
-cd bypass-back-end
-```
-
-- Install Module
-
-```
+cd rest-api-cafe-bunga
 npm install
 ```
 
-- Make a new database
-- <a href="#setup-env-example">Setup .env</a>
-- Type `npm run migrate` to create or update the tables
-- Type `npm run seed` to add sample data (optional, development only)
-- Type ` npm run dev` To Start Development
-- Type ` npm run start` To Start Production
+**2. Start PostgreSQL**
 
-<p align="right">(<a href="#top">back to top</a>)</p>
-
-### Setup .env example
-
-Create .env file in your root project folder.
-
-```env
-# app
-PORT=
-ENV_MODE=
-BASE_URL=
-CORS_ORIGIN=
-TRUST_PROXY=
-
-# database (DATABASE_URL, or the separate values)
-DATABASE_URL=
-DB_USER=
-DB_HOST=
-DB_NAME=
-DB_PASS=
-DB_PORT=
-
-# cloudinary
-CLOUD_NAME=
-CLOUD_KEY=
-CLOUD_SECRET=
-
-# jwt
-SECRET_KEY=
-
-# email
-EMAIL=
-PASS_EMAIL=
+```bash
+docker run -d --name recipenation-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=recipenation -p 127.0.0.1:5432:5432 postgres:17-alpine
 ```
 
-<p align="right">(<a href="#top">back to top</a>)</p>
+**3. Create your settings.** The example file already matches the database above.
 
-## REST API
+```bash
+cp .env.example .env
+```
 
-You can view my Postman collection [here]()
-</br>
-[![Run in Postman](https://run.pstmn.io/button.svg)](https://documenter.getpostman.com/view/20805281/VUr1GXwD)
+**4. Create the tables, add sample data and start the server**
 
-<p align="right">(<a href="#top">back to top</a>)</p>
+```bash
+npm run migrate
+npm run seed
+npm run dev
+```
 
-<!-- CONTRIBUTING -->
+Open <http://localhost:8000/recipes/popular> to see the sample recipes. You can log in as `ani@example.com`, `budi@example.com` or `admin@example.com`, all with the password `password123`.
 
-## Contributing
+> [!NOTE]
+> Image uploads need Cloudinary details, and verification emails need a Gmail app password. Everything else works without them.
 
-Contributions are what make the open source community such an amazing place to be learn, inspire, and create. Any contributions you make are **greatly appreciated**.
+## Scripts
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the server and restarts it when a file changes |
+| `npm start` | Starts the server |
+| `npm run migrate` | Creates or updates the tables |
+| `npm run migrate:down` | Undoes the latest migration |
+| `npm run seed` | Adds sample data to an empty development database |
+| `npm test` | Runs the tests on an in-memory Postgres, with no setup needed |
+| `npm run typecheck` | Checks the types |
+| `npm run lint` | Checks the code style |
 
-<p align="right">(<a href="#top">back to top</a>)</p>
+## API
 
-## Related Project
+Log in, then send the access token with every route marked 🔒:
 
-:rocket: [`Backend Recipenation`](https://github.com/ilhamyusuf27/rest-api-cafe-bunga)
+```http
+Authorization: Bearer <token>
+```
 
-:rocket: [`Frontend Recipenation`](https://github.com/ilhamyusuf27/recipenation-next-js)
+Errors always contain a `message`. Invalid input also lists the fields:
 
-:rocket: [`API`](https://recipenation-app.herokuapp.com)
+```json
+{
+  "message": "Title is required",
+  "errors": [{ "field": "title", "message": "Title is required" }]
+}
+```
 
-:rocket: [`Demo Recipenation`](https://recipenation.vercel.app/)
+<details open>
+<summary><b>Accounts and sessions</b></summary>
 
-<p align="right">(<a href="#top">back to top</a>)</p>
+| Method | Route | Description |
+|---|---|---|
+| `POST` | `/registration` | Create an account and send the verification email |
+| `GET` | `/user/verify-email?token=` | Verify the email address |
+| `POST` | `/login` | Get an access token and a refresh token |
+| `GET` | `/refresh-token` | Get new tokens. Send the **refresh** token as the bearer token |
+| `POST` | `/logout` | Revoke the **refresh** token sent as the bearer token |
 
-## Our Team
+</details>
 
-<center>
-  <table>
-        <tr>
-      <td align="center">
-        <a href="https://github.com/ilhamyusuf27">
-          <img width="100" src="https://avatars.githubusercontent.com/u/43610978?s=400&u=76c4f9fc270cb7cb6e82570927b32973161aa970&v=4" alt="Fandi"><br/>
-          <sub><b>Ilham Yusuf Alghani</b></sub> <br/>
-          <sub>Fullstack Website Developer</sub>
-        </a>
-      </td>
-    <tr>
-  </table>
-</center>
+<details>
+<summary><b>Users</b></summary>
 
-<p align="right">(<a href="#top">back to top</a>)</p>
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/users?page=&limit=` | List public profiles |
+| `GET` | `/users/:id` | Get one public profile |
+| `PATCH` | `/users/update` 🔒 | Update your profile |
+| `PATCH` | `/users/upload` 🔒 | Update your photo (`photo_profil`) |
+| `DELETE` | `/users/delete` 🔒 | Delete a user (admins only) |
+
+</details>
+
+<details>
+<summary><b>Recipes</b></summary>
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/recipes?page=&limit=` | List recipes in pages |
+| `GET` | `/recipes/all` | List all recipes |
+| `GET` | `/recipes/popular` | List recipes, most liked first |
+| `GET` | `/recipe/trending` | List recipes, newest first |
+| `GET` | `/recipes/find/:title` | Search by title |
+| `GET` | `/recipes/comments` | List recipes with their comments |
+| `GET` | `/recipe/id/:id` | Get one recipe |
+| `POST` | `/recipe/recipe-id` | Get one recipe by `recipe_id` in the body |
+| `POST` | `/recipe/id` | List a user's recipes by `user_id` in the body |
+| `POST` | `/recipes/add` 🔒 | Add a recipe, with an optional image (`recipe_images`) |
+| `PATCH` | `/recipes/edit` 🔒 | Edit a recipe (owner or admin) |
+| `DELETE` | `/delete/recipe/:id` 🔒 | Delete a recipe (owner or admin) |
+
+</details>
+
+<details>
+<summary><b>Likes and saves</b></summary>
+
+Send `recipe_id` in the body of the `PATCH` routes. They return all recipes, while the `-detail` versions return only the changed one.
+
+| Method | Route | Description |
+|---|---|---|
+| `PATCH` | `/recipes/like`, `/recipes/like-detail` 🔒 | Like a recipe |
+| `PATCH` | `/recipes/un-like`, `/recipes/un-like-detail` 🔒 | Remove your like |
+| `GET` | `/recipes/liked/:id` | List the recipes a user liked |
+| `PATCH` | `/recipes/save`, `/recipes/save-detail` 🔒 | Save a recipe |
+| `PATCH` | `/recipes/un-save`, `/recipes/un-save-detail` 🔒 | Remove a saved recipe |
+| `GET` | `/recipes/save/:id` | List the recipes a user saved |
+
+</details>
+
+<details>
+<summary><b>Comments</b></summary>
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/all-comments` | List all comments |
+| `GET` | `/get-comment/:id` | List the comments on a recipe |
+| `POST` | `/recipe/comments/:id` 🔒 | Comment on a recipe |
+| `PATCH` | `/recipe/comment/edit` 🔒 | Edit a comment (author or admin) |
+| `DELETE` | `/recipe/comment/delete` 🔒 | Delete a comment (author or admin) |
+
+</details>
+
+## Configuration
+
+Settings are read from `.env` and checked at startup, so the server names anything missing or invalid. [`.env.example`](.env.example) explains each one.
+
+| Setting | Needed for |
+|---|---|
+| `SECRET_KEY` | Signing tokens. Always required, with at least 32 characters in production |
+| `DATABASE_URL`, or the `DB_*` values | Connecting to PostgreSQL |
+| `ENV_MODE` | `dev` or `prod`. `prod` turns on database TLS and stricter checks |
+| `BASE_URL` | Links in verification emails |
+| `CORS_ORIGIN` | Frontend addresses that may call the API |
+| `TRUST_PROXY` | Correct rate limits behind a proxy |
+| `CLOUD_NAME`, `CLOUD_KEY`, `CLOUD_SECRET` | Image uploads |
+| `EMAIL`, `PASS_EMAIL` | Verification emails |
+
+## How it works
+
+```mermaid
+flowchart LR
+    Client --> Routes
+    Routes --> Middleware["Middleware<br/>login, uploads, rate limits"]
+    Middleware --> Controllers["Controllers<br/>validation and rules"]
+    Controllers --> Models["Models<br/>SQL"]
+    Models --> DB[(PostgreSQL)]
+    Controllers --> Cloudinary
+    Controllers --> Gmail
+```
+
+```text
+src/
+├── config/       Settings, logger and database options
+├── controller/   Request handlers
+├── database/     Connection pool and error codes
+├── middleware/   Login checks, uploads, rate limits and error handling
+├── model/        SQL queries
+├── routes/       URLs mapped to controllers
+├── utils/        Shared helpers
+└── validators/   Zod schemas
+migrations/       Database changes, in order
+scripts/          Migration and seed commands
+test/             API tests
+```
+
+## What I improved
+
+I first built this API in 2022 while learning backend development. In 2026 I came back to modernize it:
+
+| | 2022 | Now |
+|---|---|---|
+| **Language** | JavaScript | TypeScript in strict mode |
+| **Known vulnerabilities** (`npm audit`) | 42, 5 of them critical | 0 when last checked, December 2026 |
+| **Automated tests** | None | 70 |
+| **Private data** | Password hashes returned by a public route | Only the ID, name and photo are public |
+| **Permissions** | Trusted the `user_id` in the request | Uses the verified token |
+| **Likes and saves** | Arrays that were wiped when one user unliked | Their own tables with unique keys |
+| **Database changes** | One SQL file, run by hand | Migrations that can be undone |
+
+## Author
+
+**Ilham Yusuf Alghani** · [GitHub](https://github.com/ilhamyusuf27)
 
 ## License
 
-Distributed under the [MIT](/LICENSE) License.
-
-<p align="right">(<a href="#top">back to top</a>)</p>
+MIT

@@ -16,8 +16,8 @@
     "pino-http": "^11.0.0",
     "zod": "^4.6.7"
   },
-  "name": "rest-api-cafe-bunga",
-  "description": "Tugas REST API",
+  "name": "recipenation-service",
+  "description": "REST API for sharing recipes, built with Express, TypeScript and PostgreSQL",
   "version": "1.0.0",
   "main": "src/index.ts",
   "scripts": {
@@ -35,7 +35,7 @@
     "url": "git+https://github.com/ilhamyusuf27/rest-api-cafe-bunga.git"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/ilhamyusuf27/rest-api-cafe-bunga/issues"
   },
