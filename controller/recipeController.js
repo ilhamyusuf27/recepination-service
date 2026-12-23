@@ -2,6 +2,8 @@ const model = require("../model/recipeModel");
 const userModel = require("../model/usersModel");
 const cloudinary = require("../middleware/cloudinary");
 
+const canModify = async (user, recipe) => recipe.user_id === user.user_id || (await userModel.isAdmin(user.user_id));
+
 const getAllDataRecipe = async (req, res) => {
 	try {
 		const currentPage = parseInt(req.query.page) || 1;
@@ -82,7 +84,8 @@ const getRecipeByIdParams = async (req, res) => {
 
 const insertNewRecipe = async (req, res) => {
 	try {
-		const { user_id, title, ingredients, video_link } = req.body;
+		const { user_id } = req.user;
+		const { title, ingredients, video_link } = req.body;
 
 		const uploadImage = req?.file ? await cloudinary.uploader.upload(req?.file?.path, { folder: "recipe" }) : null;
 		const recipe_images = req?.file ? uploadImage.secure_url : null;
@@ -141,11 +144,14 @@ const getDataByTitle = async (req, res) => {
 const updateRecipe = async (req, res) => {
 	try {
 		const { recipe_id, title, ingredients, video_link } = req.body;
-		const uploadImage = await cloudinary.uploader.upload(req.file.path, { folder: "recipe" });
-		const recipe_images = uploadImage.secure_url;
 
 		const checkData = await model.getDataById(recipe_id);
 		if (checkData.rowCount > 0) {
+			if (!(await canModify(req.user, checkData.rows[0]))) {
+				return res.status(403).json({ message: "You are prohibited from editing this recipe." });
+			}
+			const uploadImage = req.file ? await cloudinary.uploader.upload(req.file.path, { folder: "recipe" }) : null;
+			const recipe_images = uploadImage?.secure_url;
 			let inputTitle = title || checkData.rows[0]?.title;
 			let inputIngredients = ingredients || checkData.rows[0]?.ingredients;
 			let inputImages = recipe_images || checkData.rows[0]?.recipe_images;
@@ -167,21 +173,15 @@ const updateRecipe = async (req, res) => {
 const deleteDataRecipe = async (req, res) => {
 	try {
 		const { id } = req.params;
-		const { user } = req;
-
 		const getData = await model.getDataById(id);
-		const validation = getData.rows[0].user_id === user?.user_id || getData.rows[0].role === "admin";
-
-		if (validation) {
-			if (getData.rowCount > 0) {
-				await model.deleteRecipe(id);
-				res.status(200).json({ message: `Recipe: ${getData.rows[0].title} berhasil dihapus` });
-			} else {
-				res.status(400).json({ message: `Recipe failed to delete` });
-			}
-		} else {
-			res.status(400).json({ message: `You are prohibited from deleting this recipe.` });
+		if (!getData.rowCount) {
+			return res.status(404).json({ message: `Recipe with id-${id} not found` });
 		}
+		if (!(await canModify(req.user, getData.rows[0]))) {
+			return res.status(403).json({ message: `You are prohibited from deleting this recipe.` });
+		}
+		await model.deleteRecipe(id);
+		res.status(200).json({ message: `Recipe: ${getData.rows[0].title} berhasil dihapus` });
 	} catch (error) {
 		res.status(400).json({ message: "Program Error!!!" });
 	}

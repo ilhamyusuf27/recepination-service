@@ -1,39 +1,24 @@
 require("dotenv").config();
 const jwt = require("jsonwebtoken");
 
+const getBearerToken = (req) => {
+	const [scheme, token] = (req.headers?.authorization || "").split(" ");
+	return scheme.toLowerCase() === "bearer" && token ? token : null;
+};
+
 const authenticationToken = (req, res, next) => {
-	try {
-		const authHeader = req.headers?.authorization;
-		if (authHeader === undefined) {
-			res.status(403).send("Please input token first");
-		} else {
-			const token = authHeader.substring(7, authHeader.length);
-			const decoded = jwt.verify(token, process.env.SECRET_KEY);
-			if (decoded) {
-				next();
-			}
-		}
-	} catch (error) {
-		if (error.message === "jwt expired") {
-			return next();
-		}
-		res.status(400).send(error.message);
+	const token = getBearerToken(req);
+	if (!token) {
+		return res.status(401).json({ message: "Please input token first" });
 	}
+
+	try {
+		req.user = jwt.verify(token, process.env.SECRET_KEY, { algorithms: ["HS256"] });
+	} catch (error) {
+		const message = error.name === "TokenExpiredError" ? "Token expired, please login again" : "Token is invalid";
+		return res.status(401).json({ message });
+	}
+	next();
 };
 
-const decode = (req, res, next) => {
-	try {
-		const authHeader = req.headers?.authorization;
-		if (authHeader === undefined) {
-			return res.status(403).json({ message: "Please input token first" });
-		}
-		const token = authHeader.substring(7, authHeader.length);
-		const decode = jwt.decode(token, { complete: true });
-		req.user = decode.payload;
-		next();
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!" });
-	}
-};
-
-module.exports = { authenticationToken, decode };
+module.exports = { authenticationToken, getBearerToken };

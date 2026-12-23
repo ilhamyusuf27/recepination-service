@@ -22,7 +22,7 @@ const getDataById = async (req, res) => {
 	try {
 		const user_id = req.params.id;
 		// console.log(user_id);
-		const data = await model.getDataById(user_id);
+		const data = await model.getPublicDataById(user_id);
 		if (data.rowCount > 0) {
 			res.status(200).json({ result: data.rows });
 		} else {
@@ -68,7 +68,8 @@ const insertNewUser = async (req, res) => {
 
 const updateUser = async (req, res) => {
 	try {
-		const { user_id, name, phone_number, email } = req.body;
+		const { user_id } = req.user;
+		const { name, phone_number, email } = req.body;
 		const uploadImage = req?.file?.path ? await cloudinary.uploader.upload(req?.file?.path, { folder: "recipe" }) : undefined;
 		const photo_profil = uploadImage?.secure_url;
 
@@ -94,13 +95,15 @@ const updateUser = async (req, res) => {
 
 const updateImageUser = async (req, res) => {
 	try {
-		const { user_id } = req.body;
-		const photo_profil = req?.file?.path;
+		const { user_id } = req.user;
+		if (!req.file) {
+			return res.status(400).json({ message: "Please upload an image" });
+		}
 
 		const checkData = await model.getDataById(user_id);
 		if (checkData.rowCount > 0) {
-			let inputPhoto = photo_profil || checkData.rows[0]?.photo_profil;
-			const updateData = await model.updateImageUser({ photo_profil: inputPhoto, user_id });
+			const uploadImage = await cloudinary.uploader.upload(req.file.path, { folder: "recipe" });
+			const updateData = await model.updateImageUser({ photo_profil: uploadImage.secure_url, user_id });
 			if (updateData) {
 				res.status(200).json({ message: "Data images berhasil diubah" });
 			} else {
@@ -129,16 +132,14 @@ const deleteUser = async (req, res) => {
 	}
 };
 
+// Only admins may continue. The role is read from the database, so a demotion applies at once.
 const userValidation = async (req, res, next) => {
-	const { user_id } = req.body;
-	const getData = await model.getDataById(user_id);
-	if (!getData.rowCount) {
-		return res.status(400).json({ message: "Users not found" });
-	}
-	const { role } = getData.rows[0];
-
-	if (role === "user") {
-		return res.status(400).json({ message: "Sorry, users are not allowed!" });
+	try {
+		if (!(await model.isAdmin(req.user.user_id))) {
+			return res.status(403).json({ message: "Sorry, users are not allowed!" });
+		}
+	} catch (error) {
+		return res.status(400).json({ message: "Program Error!!!" });
 	}
 	next();
 };

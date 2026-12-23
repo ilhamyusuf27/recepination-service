@@ -1,110 +1,40 @@
 const model = require("../model/recipeModel");
-// Liked
-const likedRecipe = async (req, res) => {
+
+// The list routes answer with every recipe, the "-detail" routes with only the changed one.
+const allRecipes = () => model.getAllData();
+const oneRecipe = (recipe_id) => model.getDataPerPageWithoutPage(recipe_id);
+
+const like = (getResult) => async (req, res) => {
 	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
-			return res.status(404).json({ message: "Likes not found" });
+		const { recipe_id } = req.body;
+		const recipe = await oneRecipe(recipe_id);
+		if (!recipe.rowCount) {
+			return res.status(404).json({ message: "Recipes not found" });
 		}
-		const likedData = getDataRecipe?.rows[0]?.likes;
-
-		if (!likedData) {
-			await model.likeIsEmpty(user_id, recipe_id);
-			const getData = await model.getAllData();
-			return res.status(200).json({ message: "Data berhasil di sukai", result: getData.rows });
-		}
-
-		if (likedData.includes(user_id)) {
+		const updated = await model.addLike(req.user.user_id, recipe_id);
+		if (!updated.rowCount) {
 			return res.status(400).json({ message: "Data sudah disukai" });
 		}
-
-		if (likedData) {
-			const updateSave = likedData;
-			updateSave.push(user_id);
-			const joinSave = `{${updateSave.join(",")}}`;
-			await model.editLike(joinSave, recipe_id);
-			const getData = await model.getAllData();
-			return res.status(200).json({ message: "Data berhasil di sukai", result: getData.rows });
-		}
+		const getData = await getResult(recipe_id);
+		res.status(200).json({ message: "Data berhasil di sukai", result: getData.rows });
 	} catch (error) {
 		res.status(400).json({ message: "Program error!!!" });
 	}
 };
 
-const unLikedRecipe = async (req, res) => {
+const unLike = (getResult) => async (req, res) => {
 	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
+		const { recipe_id } = req.body;
+		const recipe = await oneRecipe(recipe_id);
+		if (!recipe.rowCount) {
 			return res.status(404).json({ message: "Recipes not found" });
 		}
-		const likedData = getDataRecipe?.rows[0]?.likes;
-
-		if (likedData.includes(user_id.toString())) {
-			const unSave = likedData.splice(user_id, 1);
-			const joinSave = `{${unSave.join(",")}}`;
-			await model.editLike(joinSave, recipe_id);
-			const getData = await model.getAllData();
-			return res.status(200).json({ message: "Recipe sudah tidak disukai", result: getData.rows });
-		} else {
+		const updated = await model.removeLike(req.user.user_id, recipe_id);
+		if (!updated.rowCount) {
 			return res.status(404).json({ message: "Data like tidak ditemukan" });
 		}
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
-	}
-};
-
-const likedRecipeDetail = async (req, res) => {
-	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
-			return res.status(404).json({ message: "Recipes not found" });
-		}
-		const likedData = getDataRecipe?.rows[0]?.likes;
-
-		if (!likedData) {
-			await model.likeIsEmpty(user_id, recipe_id);
-			const getData = await model.getAllData();
-			return res.status(200).json({ message: "Data berhasil di sukai", result: getData.rows });
-		}
-
-		if (likedData.includes(user_id)) {
-			return res.status(400).json({ message: "Data sudah disukai" });
-		}
-
-		if (likedData) {
-			const updateSave = likedData;
-			updateSave.push(user_id);
-			const joinSave = `{${updateSave.join(",")}}`;
-			await model.editLike(joinSave, recipe_id);
-			const getData = await model.getDataById(recipe_id.toString());
-			return res.status(200).json({ message: "Data berhasil di sukai", result: getData.rows });
-		}
-	} catch (error) {
-		res.status(400).json({ message: "Program error!!!" });
-	}
-};
-
-const unLikedRecipeDetail = async (req, res) => {
-	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
-			return res.status(404).json({ message: "Recipes not found" });
-		}
-		const likedData = getDataRecipe?.rows[0]?.likes;
-
-		if (likedData.includes(user_id.toString())) {
-			const unSave = likedData.splice(user_id, 1);
-			const joinSave = `{${unSave.join(",")}}`;
-			await model.editLike(joinSave, recipe_id);
-			const getData = await model.getDataById(recipe_id.toString());
-			return res.status(200).send({ message: "Recipe sudah tidak disukai", result: getData.rows });
-		} else {
-			return res.status(404).send("Likes tidak ditemukan");
-		}
+		const getData = await getResult(recipe_id);
+		res.status(200).json({ message: "Recipe sudah tidak disukai", result: getData.rows });
 	} catch (error) {
 		res.status(400).json({ message: "Program error!!!" });
 	}
@@ -125,9 +55,9 @@ const getDataLiked = async (req, res) => {
 };
 
 module.exports = {
-	likedRecipe,
-	unLikedRecipe,
+	likedRecipe: like(allRecipes),
+	unLikedRecipe: unLike(allRecipes),
 	getDataLiked,
-	likedRecipeDetail,
-	unLikedRecipeDetail,
+	likedRecipeDetail: like(oneRecipe),
+	unLikedRecipeDetail: unLike(oneRecipe),
 };

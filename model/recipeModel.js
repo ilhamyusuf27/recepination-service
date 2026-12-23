@@ -170,28 +170,13 @@ const getRecipeById = (recipe_id) => {
 	});
 };
 
-const saveIsEmpty = (user_id, recipe_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("UPDATE recipe set save[0]= $1 WHERE recipe_id = $2;", [user_id, recipe_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+// Changes one user's entry in a single statement, so simultaneous requests cannot overwrite each other.
+const addSave = (user_id, recipe_id) => {
+	return db.query("UPDATE recipe SET save = array_append(COALESCE(save, '{}'), $1::varchar) WHERE recipe_id = $2 AND NOT ($1::varchar = ANY(COALESCE(save, '{}')))", [String(user_id), recipe_id]);
 };
 
-const editSave = (user_id, recipe_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("UPDATE recipe set save = $1 WHERE recipe_id = $2;", [user_id, recipe_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const removeSave = (user_id, recipe_id) => {
+	return db.query("UPDATE recipe SET save = array_remove(save, $1::varchar) WHERE recipe_id = $2 AND $1::varchar = ANY(save)", [String(user_id), recipe_id]);
 };
 
 const getDataBySave = (user_id) => {
@@ -206,28 +191,13 @@ const getDataBySave = (user_id) => {
 	});
 };
 
-const likeIsEmpty = (user_id, recipe_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("UPDATE recipe set likes[0]= $1 WHERE recipe_id = $2;", [user_id, recipe_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+// Changes one user's entry in a single statement, so simultaneous requests cannot overwrite each other.
+const addLike = (user_id, recipe_id) => {
+	return db.query("UPDATE recipe SET likes = array_append(COALESCE(likes, '{}'), $1::varchar) WHERE recipe_id = $2 AND NOT ($1::varchar = ANY(COALESCE(likes, '{}')))", [String(user_id), recipe_id]);
 };
 
-const editLike = (user_id, recipe_id) => {
-	return new Promise((resolve, reject) => {
-		db.query("UPDATE recipe set likes = $1 WHERE recipe_id = $2;", [user_id, recipe_id], (error, result) => {
-			if (error) {
-				reject(error);
-			} else {
-				resolve(result);
-			}
-		});
-	});
+const removeLike = (user_id, recipe_id) => {
+	return db.query("UPDATE recipe SET likes = array_remove(likes, $1::varchar) WHERE recipe_id = $2 AND $1::varchar = ANY(likes)", [String(user_id), recipe_id]);
 };
 
 const getDataByLiked = (user_id) => {
@@ -255,11 +225,11 @@ module.exports = {
 	getRecipeByUserId,
 	getRecipeById,
 	getDataPerPageWithoutPage,
-	saveIsEmpty,
-	editSave,
+	addSave,
+	removeSave,
 	getDataBySave,
-	likeIsEmpty,
-	editLike,
+	addLike,
+	removeLike,
 	getDataByLiked,
 	getDataPopular,
 };

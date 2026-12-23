@@ -1,8 +1,12 @@
 const db = require("../db");
 
+// Never return password or email_token to clients.
+const PUBLIC_COLUMNS = "user_id, name, photo_profil";
+const OWN_COLUMNS = "user_id, name, phone_number, email, photo_profil, isverified, role";
+
 const getAllData = () => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM users", (error, result) => {
+		db.query(`SELECT ${PUBLIC_COLUMNS} FROM users`, (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -14,7 +18,7 @@ const getAllData = () => {
 
 const getAllDataPagination = (params) => {
 	return new Promise((resolve, reject) => {
-		db.query("SELECT * FROM users ORDER BY user_id ASC LIMIT $2 OFFSET (($1 -1) * $2)", [params.currentPage, params.limit], (error, result) => {
+		db.query(`SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY user_id ASC LIMIT $2 OFFSET (($1 -1) * $2)`, [params.currentPage, params.limit], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -24,6 +28,14 @@ const getAllDataPagination = (params) => {
 	});
 };
 
+const getPublicDataById = (id) => db.query(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE user_id = $1`, [id]);
+
+const isAdmin = async (id) => {
+	const { rows } = await db.query("SELECT role FROM users WHERE user_id = $1", [id]);
+	return rows[0]?.role === "admin";
+};
+
+// Full row, for internal use only.
 const getDataById = (id) => {
 	return new Promise((resolve, reject) => {
 		db.query("SELECT * FROM users WHERE user_id = $1", [id], (error, result) => {
@@ -51,7 +63,7 @@ const getDataByEmail = (email) => {
 const insertDataUser = (props) => {
 	return new Promise((resolve, reject) => {
 		db.query(
-			"INSERT INTO users (name, phone_number, email, password, email_token) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+			`INSERT INTO users (name, phone_number, email, password, email_token) VALUES ($1, $2, $3, $4, $5) RETURNING ${OWN_COLUMNS}`,
 			[props.name, props.phone_number, props.email, props.password, props.email_token],
 			(error, result) => {
 				if (error) {
@@ -118,7 +130,7 @@ const findToken = (token) => {
 const verifiedEmail = (data) => {
 	const { token, isverified, user_id } = data;
 	return new Promise((resolve, reject) => {
-		db.query("UPDATE users SET email_token=$1, isverified=$2 WHERE user_id = $3 RETURNING *", [token, isverified, user_id], (error, result) => {
+		db.query(`UPDATE users SET email_token=$1, isverified=$2 WHERE user_id = $3 RETURNING ${OWN_COLUMNS}`, [token, isverified, user_id], (error, result) => {
 			if (error) {
 				reject(error);
 			} else {
@@ -128,4 +140,4 @@ const verifiedEmail = (data) => {
 	});
 };
 
-module.exports = { getAllData, getDataById, getDataByEmail, insertDataUser, updateDataUser, deleteDataUser, getAllDataPagination, updateImageUser, findToken, verifiedEmail };
+module.exports = { getAllData, getDataById, getPublicDataById, isAdmin, getDataByEmail, insertDataUser, updateDataUser, deleteDataUser, getAllDataPagination, updateImageUser, findToken, verifiedEmail };

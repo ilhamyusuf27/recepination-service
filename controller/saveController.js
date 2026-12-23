@@ -1,113 +1,40 @@
 const model = require("../model/recipeModel");
 
-const saveRecipe = async (req, res) => {
+// The list routes answer with every recipe, the "-detail" routes with only the changed one.
+const allRecipes = () => model.getAllData();
+const oneRecipe = (recipe_id) => model.getDataPerPageWithoutPage(recipe_id);
+
+const save = (getResult) => async (req, res) => {
 	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
-			return res.status(404).json({ message: "Data recipe not found!!!" });
+		const { recipe_id } = req.body;
+		const recipe = await oneRecipe(recipe_id);
+		if (!recipe.rowCount) {
+			return res.status(404).json({ message: "Data recipe not found" });
 		}
-		const likedData = getDataRecipe?.rows[0]?.save;
-
-		if (!likedData) {
-			await model.saveIsEmpty(user_id, recipe_id);
-			const getData = await model.getAllData();
-			return res.json({ message: "Data berhasil di simpan", result: getData.rows });
-		}
-
-		if (likedData.includes(user_id)) {
+		const updated = await model.addSave(req.user.user_id, recipe_id);
+		if (!updated.rowCount) {
 			return res.status(400).json({ message: "Data sudah tersimpan" });
 		}
-
-		if (likedData) {
-			console.log(likedData.includes(parseInt(user_id)));
-			const updateSave = likedData;
-			updateSave.push(user_id);
-			const joinSave = `{${updateSave.join(",")}}`;
-			await model.editSave(joinSave, recipe_id);
-			const getData = await model.getAllData();
-			return res.status(200).json({ message: "Data berhasil di simpan", result: getData.rows });
-		}
+		const getData = await getResult(recipe_id);
+		res.status(200).json({ message: "Data berhasil di simpan", result: getData.rows });
 	} catch (error) {
 		res.status(400).json({ message: "Program Error!!!" });
 	}
 };
 
-const unSaveRecipe = async (req, res) => {
+const unSave = (getResult) => async (req, res) => {
 	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
+		const { recipe_id } = req.body;
+		const recipe = await oneRecipe(recipe_id);
+		if (!recipe.rowCount) {
 			return res.status(404).json({ message: "Data recipe not found" });
 		}
-		const likedData = getDataRecipe?.rows[0]?.save;
-
-		if (likedData.includes(user_id.toString())) {
-			const unSave = likedData.splice(user_id, 1);
-			const joinSave = `{${unSave.join(",")}}`;
-			await model.editSave(joinSave, recipe_id);
-			const getData = await model.getAllData();
-			return res.status(200).json({ message: "Recipe sudah tidak tersimpan", result: getData.rows });
-		} else {
+		const updated = await model.removeSave(req.user.user_id, recipe_id);
+		if (!updated.rowCount) {
 			return res.status(400).json({ message: "Data tidak ditemukan" });
 		}
-	} catch (error) {
-		res.status(400).json({ message: "Program Error!!!" });
-	}
-};
-
-const saveRecipeDetail = async (req, res) => {
-	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataPerPageWithoutPage(recipe_id);
-		if (!getDataRecipe.rowCount) {
-			return res.status(404).json({ message: "Data recipe not found" });
-		}
-		const likedData = getDataRecipe?.rows[0]?.save;
-
-		if (!likedData) {
-			await model.saveIsEmpty(user_id, recipe_id);
-			const getData = await model.getAllData();
-			return res.json({ message: "Data berhasil di simpan", result: getData.rows });
-		}
-
-		if (likedData.includes(user_id)) {
-			return res.status(400).json({ message: "Data sudah tersimpan" });
-		}
-
-		if (likedData) {
-			// console.log(likedData.includes(user_id));
-			const updateSave = likedData;
-			updateSave.push(user_id);
-			const joinSave = `{${updateSave.join(",")}}`;
-			await model.editSave(joinSave, recipe_id);
-			const getData = await model.getDataPerPageWithoutPage(recipe_id.toString());
-			return res.status(200).json({ message: "Data berhasil di simpan", result: getData.rows });
-		}
-	} catch (error) {
-		console.log(error);
-		res.status(400).json({ message: "Program Error!!!" });
-	}
-};
-
-const unSaveRecipeDetail = async (req, res) => {
-	try {
-		const { recipe_id, user_id } = req.body;
-		const getDataRecipe = await model.getDataById(recipe_id);
-		if (!getDataRecipe.rowCount) {
-			return res.status(404).json({ message: "Data recipe not found" });
-		}
-		const likedData = getDataRecipe?.rows[0]?.save;
-
-		if (likedData.includes(user_id.toString())) {
-			const unSave = likedData.splice(user_id, 1);
-			const joinSave = `{${unSave.join(",")}}`;
-			await model.editSave(joinSave, recipe_id);
-			const getData = await model.getDataById(recipe_id.toString());
-			return res.status(200).json({ message: "Recipe sudah tidak tersimpan", result: getData.rows });
-		} else {
-			return res.status(400).json({ message: `Like dari user-id ${user_id} tidak ditemukan di recipe-id ${recipe_id}` });
-		}
+		const getData = await getResult(recipe_id);
+		res.status(200).json({ message: "Recipe sudah tidak tersimpan", result: getData.rows });
 	} catch (error) {
 		res.status(400).json({ message: "Program Error!!!" });
 	}
@@ -128,9 +55,9 @@ const getDataSave = async (req, res) => {
 };
 
 module.exports = {
-	saveRecipe,
-	unSaveRecipe,
+	saveRecipe: save(allRecipes),
+	unSaveRecipe: unSave(allRecipes),
 	getDataSave,
-	saveRecipeDetail,
-	unSaveRecipeDetail,
+	saveRecipeDetail: save(oneRecipe),
+	unSaveRecipeDetail: unSave(oneRecipe),
 };

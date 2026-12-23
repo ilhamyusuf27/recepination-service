@@ -1,10 +1,11 @@
 const Router = require("express").Router();
 const controller = require("../controller/authController");
-const { authenticationToken } = require("../middleware/authenticate");
+const { loginLimit, registrationLimit } = require("../middleware/rateLimit");
 
-Router.post("/login", controller.login);
-Router.post("/registration", controller.insertNewUser);
+Router.post("/login", loginLimit, controller.login);
+Router.post("/registration", registrationLimit, controller.insertNewUser);
 Router.get("/user/verify-email", controller.verifiedEmail);
-Router.get("/refresh-token", authenticationToken, controller.refreshToken);
+Router.get("/refresh-token", controller.refreshToken);
+Router.post("/logout", controller.logout);
 
 module.exports = Router;

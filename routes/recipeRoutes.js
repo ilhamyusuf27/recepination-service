@@ -1,7 +1,7 @@
 const Router = require("express").Router();
 const controller = require("../controller/recipeController");
 const recipeUpload = require("../middleware/recipeUpload");
-const { authenticationToken, decode } = require("../middleware/authenticate");
+const { authenticationToken } = require("../middleware/authenticate");
 
 Router.get("/recipes", controller.getAllDataRecipe);
 Router.get("/recipes/all", controller.getAllDataWithoutPagination);
@@ -14,6 +14,6 @@ Router.get("/recipe/trending", controller.recipeTrending);
 Router.get("/recipes/find/:title", controller.getDataByTitle);
 Router.get("/recipes/comments", controller.getDataWithComment);
 Router.patch("/recipes/edit", authenticationToken, recipeUpload, controller.updateRecipe);
-Router.delete("/delete/recipe/:id", authenticationToken, decode, controller.deleteDataRecipe);
+Router.delete("/delete/recipe/:id", authenticationToken, controller.deleteDataRecipe);
 
 module.exports = Router;

@@ -13,13 +13,16 @@ const save = require("./routes/saveRoutes");
 const like = require("./routes/likeRoutes");
 const auth = require("./routes/authRoutes");
 
+// Number of reverse proxies in front of the app, so rate limits see the real client IP.
+app.set("trust proxy", Number(process.env.TRUST_PROXY) || 0);
+
 app.use(helmet({ crossOriginResourcePolicy: false }));
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
 const corsOptions = {
-	origins: "http://localhost:3000/",
+	origin: (process.env.CORS_ORIGIN || "http://localhost:3000,https://recipenation.vercel.app").split(",").map((origin) => origin.trim().replace(/\/+$/, "")),
 };
 app.use(cors(corsOptions));
 
@@ -33,7 +36,7 @@ app.use("/", save);
 app.use("/", like);
 
 app.use("*", (req, res) => {
-	res.send("test");
+	res.status(404).json({ message: "Route not found" });
 });
 
 app.listen(port, () => {
